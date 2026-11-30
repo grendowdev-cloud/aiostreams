@@ -31,7 +31,12 @@ import { Modal } from '@aiostreams/ui/modal';
 import { Alert } from '@aiostreams/ui/alert';
 import TemplateOption from '../../../shared/template-option';
 import MarkdownLite from '../../../shared/markdown-lite';
-import { StatusResponse, UserData } from '@aiostreams/core';
+import type {
+  QbittorrentTest,
+  StatusResponse,
+  UserData,
+} from '@aiostreams/core';
+import { api } from '@/lib/api';
 
 type ConfiguredService = Exclude<UserData['services'], undefined>[number];
 type CapabilityToggles = NonNullable<ConfiguredService['capabilities']>;
@@ -512,6 +517,59 @@ function SortableServiceItem({
   );
 }
 
+function QbittorrentTestButton({ values }: { values: Record<string, any> }) {
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<QbittorrentTest>();
+
+  const test = async () => {
+    setTesting(true);
+    setResult(undefined);
+    try {
+      setResult(
+        await api<QbittorrentTest>('POST /debrid/qbittorrent/test', {
+          body: {
+            url: values.url,
+            username: values.username,
+            password: values.password ?? '',
+          },
+        })
+      );
+    } catch (err) {
+      setResult({
+        ok: false,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <Button
+        type="button"
+        intent="gray-outline"
+        size="sm"
+        loading={testing}
+        disabled={!values.url || !values.username}
+        onClick={test}
+      >
+        Test connection
+      </Button>
+      {result && (
+        <Alert
+          intent={result.ok ? 'success' : 'alert'}
+          description={
+            result.ok
+              ? `Connected to qBittorrent ${result.version}, which holds ${result.torrents} torrent${result.torrents === 1 ? '' : 's'} added from here.`
+              : result.error
+          }
+        />
+      )}
+    </div>
+  );
+}
+
 function ServiceModal({
   open,
   onOpenChange,
@@ -591,6 +649,9 @@ function ServiceModal({
             }
           />
         ))}
+        {serviceId === 'qbittorrent' && (
+          <QbittorrentTestButton values={localValues} />
+        )}
         {choices.length > 1 && (
           <section className="space-y-1.5">
             <h3 className="text-xs font-medium text-[--muted]">Use for</h3>
