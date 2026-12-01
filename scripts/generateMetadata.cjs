@@ -15,14 +15,13 @@ const commitArg =
     ?.replace('--commit=', '') || null;
 
 const isNightly = channelArg === 'nightly';
-const isDev = channelArg === 'dev';
 
 // Get the version from package.json
 let { version, description } = require('../package.json');
 const os = require('os');
 
 let tag;
-if (isDev && refArg) {
+if (refArg) {
   tag = refArg;
 } else if (isNightly) {
   tag = execSync('git describe --tags --abbrev=0').toString().trim();

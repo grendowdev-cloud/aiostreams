@@ -162,7 +162,11 @@ export class StremioTransformer {
       statistics: { title: string; description: string; forced?: boolean }[];
     }>,
     formatterContext: FormatterContext,
-    options?: { provideStreamData?: boolean; disableAutoplay?: boolean }
+    options?: {
+      provideStreamData?: boolean;
+      disableAutoplay?: boolean;
+      upstreamNotice?: string;
+    }
   ): Promise<AIOStreamResponse> {
     const formatter = createFormatter(formatterContext);
     const {
@@ -187,6 +191,30 @@ export class StremioTransformer {
     logger.info(
       `Transformed ${streams.length} streams using ${this.userData.formatter.id} formatter in ${getTimeTakenSincePoint(start)}`
     );
+
+    if (options?.upstreamNotice) {
+      const firstPlayable = transformedStreams.find(
+        (result, index) =>
+          streams[index].type !== 'info' &&
+          (result.url ||
+            result.infoHash ||
+            result.ytId ||
+            result.nzbUrl ||
+            result.rarUrls?.length ||
+            result.zipUrls?.length ||
+            result['7zipUrls']?.length ||
+            result.tgzUrls?.length ||
+            result.tarUrls?.length)
+      );
+      if (firstPlayable) {
+        firstPlayable.description = [
+          firstPlayable.description,
+          options.upstreamNotice,
+        ]
+          .filter(Boolean)
+          .join('\n');
+      }
+    }
 
     // add errors to the end (if this.userData.hideErrors is false  or the resource is not in this.userData.hideErrorsForResources)
     if (this.showError('stream', errors)) {

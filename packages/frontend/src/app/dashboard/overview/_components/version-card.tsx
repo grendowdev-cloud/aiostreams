@@ -123,18 +123,23 @@ function LatestReading({
 
 export function VersionCard({ status }: { status: StatusResponse }) {
   const { tag, channel, commit } = status;
-  const releases = useReleases(tag, channel, true);
+  const fork = /^\d+\.\d+\.\d+-grendow\.\d+$/.test(tag);
+  const upstreamBase = 'v' + status.version;
+  const releases = useReleases(fork ? upstreamBase : tag, channel, true);
   const docs = useQuery(docsChangelogQuery);
   const [drawerOpen, setDrawerOpen] = React.useState(false);
 
   const builtAt = Date.parse(status.buildTime);
-  const hasRelease = channel !== 'dev' && tag.toLowerCase() !== 'unknown';
+  const hasRelease =
+    !fork && channel !== 'dev' && tag.toLowerCase() !== 'unknown';
   const showCommit = channel !== 'stable' && commit && commit !== 'unknown';
 
   // Nightly and dev tags name no release, so use the version they build on.
   const entry = findDocsEntry(
     docs.data ?? [],
-    channel === 'stable' ? (releases.newer[0]?.tag_name ?? tag) : status.version
+    channel === 'stable'
+      ? (releases.newer[0]?.tag_name ?? (fork ? upstreamBase : tag))
+      : status.version
   );
 
   return (
@@ -150,7 +155,7 @@ export function VersionCard({ status }: { status: StatusResponse }) {
       >
         <div className="grid gap-4 sm:grid-cols-3">
           <Reading
-            label="Running"
+            label={fork ? 'Grendow build' : 'Running'}
             value={
               hasRelease ? (
                 <ExternalLink href={`${REPO_URL}/releases/tag/${tag}`}>
@@ -161,6 +166,11 @@ export function VersionCard({ status }: { status: StatusResponse }) {
               )
             }
             hint={dotted([
+              fork && (
+                <ExternalLink href={REPO_URL + '/releases/tag/' + upstreamBase}>
+                  Upstream {upstreamBase}
+                </ExternalLink>
+              ),
               !Number.isNaN(builtAt) && (
                 <span title={formatDateTime(status.buildTime)}>
                   Built {relativeTime(builtAt)}

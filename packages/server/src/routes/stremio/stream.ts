@@ -9,6 +9,7 @@ import {
   IdParser,
 } from '@aiostreams/core';
 import { trackResource } from '../../middlewares/analytics.js';
+import { upstreamNotice } from '../../utils/upstream-release.js';
 
 const router: Router = Router();
 
@@ -62,15 +63,20 @@ router.get(
         throw new Error('Stream context not available');
       }
 
-      res
-        .status(200)
-        .json(
-          await transformer.transformStreams(
-            response,
-            streamContext.toFormatterContext(response.data.streams),
-            { provideStreamData, disableAutoplay }
-          )
-        );
+      res.status(200).json(
+        await transformer.transformStreams(
+          response,
+          streamContext.toFormatterContext(response.data.streams),
+          {
+            provideStreamData,
+            disableAutoplay,
+            upstreamNotice: upstreamNotice(
+              appConfig.bootstrap.tag,
+              appConfig.bootstrap.version
+            ),
+          }
+        )
+      );
     } catch (error) {
       let errorMessage =
         error instanceof Error ? error.message : 'Unknown error';

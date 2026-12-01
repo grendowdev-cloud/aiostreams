@@ -1,0 +1,177 @@
+name: Publish Grendow image
+
+on:
+  push:
+    tags: ['*-grendow.*']
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/grendowdev-cloud/aiostreams
+
+jobs:
+  verify:
+    if: github.repository == 'grendowdev-cloud/aiostreams'
+    runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.ref.outputs.base }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Validate release tag and upstream base
+        id: ref
+        run: |
+          version=$(node -p "require('./package.json').version")
+          [[ "$GITHUB_REF_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+-grendow\.[1-9][0-9]*$ ]]
+          [[ "$GITHUB_REF_NAME" == "$version"-grendow.* ]]
+          git fetch --no-tags origin refs/heads/stable:refs/remotes/origin/stable
+          git merge-base --is-ancestor HEAD origin/stable
+          git fetch --no-tags https://github.com/Viren070/AIOStreams.git "refs/tags/v$version"
+          git merge-base --is-ancestor FETCH_HEAD HEAD
+          echo "base=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+
+      - name: Test release
+        run: |
+          pnpm -F @aiostreams/crypto build
+          pnpm -F @aiostreams/core test
+          pnpm -F @aiostreams/server test src/utils/upstream-release.test.ts
+
+  build:
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Stamp the fork tag
+        run: node scripts/generateMetadata.cjs --channel=stable --ref="$GITHUB_REF_NAME"
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build and push platform image
+        id: image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=grendow-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=grendow-${{ matrix.arch }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ github.ref_name }}
+            io.grendow.upstream.version=${{ needs.verify.outputs.base }}
+
+      - name: Record platform digest
+        env:
+          ARCH: ${{ matrix.arch }}
+          DIGEST: ${{ steps.image.outputs.digest }}
+        run: printf '%s\n' "$DIGEST" > "/tmp/digest-$ARCH"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: grendow-digest-${{ matrix.arch }}
+          path: /tmp/digest-${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: grendow-digest-*
+          path: /tmp/grendow-digests
+          merge-multiple: true
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Publish and verify the multi-platform tag
+        run: |
+          target="$IMAGE:$GITHUB_REF_NAME"
+          docker buildx imagetools create --tag "$target" \
+            "$IMAGE@$(cat /tmp/grendow-digests/digest-amd64)" \
+            "$IMAGE@$(cat /tmp/grendow-digests/digest-arm64)"
+          docker buildx imagetools inspect --raw "$target" |
+            jq -e '[.manifests[].platform | select(.os == "linux") | .architecture] |
+              unique == ["amd64", "arm64"]'
+
+  latest:
+    needs: publish
+    runs-on: ubuntu-latest
+    concurrency:
+      group: grendow-image-latest
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Promote the most recent Grendow tag to latest
+        run: |
+          versions=$(git ls-remote --tags --refs --sort=-version:refname \
+            "https://github.com/$GITHUB_REPOSITORY.git" '*-grendow.*')
+          newest=$(awk '$2 ~ /^refs\/tags\/[0-9]+\.[0-9]+\.[0-9]+-grendow\.[1-9][0-9]*$/ {
+            sub(/^refs\/tags\//, "", $2); print $2; exit
+          }' <<< "$versions")
+          if [[ "$newest" != "$GITHUB_REF_NAME" ]]; then
+            echo "Keeping latest for $newest"
+            exit 0
+          fi
+          versioned="$IMAGE:$GITHUB_REF_NAME"
+          docker buildx imagetools create --tag "$IMAGE:latest" "$versioned"
+          original=$(docker buildx imagetools inspect --raw "$versioned")
+          promoted=$(docker buildx imagetools inspect --raw "$IMAGE:latest")
+          [[ "$original" == "$promoted" ]]
