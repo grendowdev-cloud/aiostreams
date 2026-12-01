@@ -2020,6 +2020,7 @@ export const LANGUAGES = [
   'Portuguese',
   'Portuguese (Brazil)',
   'Spanish',
+  'Castilian',
   'French',
   'German',
   'Italian',

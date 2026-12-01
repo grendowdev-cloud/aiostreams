@@ -1,3 +1,4 @@
+import FileParser from './file.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -148,6 +149,24 @@ describe('getRegexForTextAfterEmojis', () => {
     assert.equal(
       '*️⃣ Extended Edition\n📄 movie.mkv'.match(re)?.[1],
       'Extended Edition'
+    );
+  });
+});
+
+describe('regional Spanish in filenames', () => {
+  it('distinguishes explicit release labels and generic Spanish', () => {
+    assert.deepEqual(
+      FileParser.parse('Example.2024.1080p.Castellano_WEB-DL.mkv').languages,
+      ['Castilian']
+    );
+    assert.deepEqual(
+      FileParser.parse('Example.2024.1080p.Spanish.Latino.WEB-DL.mkv')
+        .languages,
+      ['Latino']
+    );
+    assert.deepEqual(
+      FileParser.parse('Example.2024.1080p.Spanish.WEB-DL.mkv').languages,
+      ['Spanish']
     );
   });
 });

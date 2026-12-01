@@ -9,7 +9,14 @@ import { queueReport, storesFrom } from './queue.js';
 
 /** StremThru's per-file `media_info`, as its magnet checks return it. */
 interface WireMediaInfo {
-  video?: { codec?: unknown; hdr?: unknown; h?: unknown; w?: unknown };
+  video?: {
+    codec?: unknown;
+    hdr?: unknown;
+    h?: unknown;
+    w?: unknown;
+    bit_depth?: unknown;
+    pix_fmt?: unknown;
+  };
   audio?: Record<string, unknown>[];
   subtitle?: Record<string, unknown>[];
   format?: { n?: unknown; dur?: unknown; s?: unknown; br?: unknown };
@@ -51,6 +58,8 @@ export function fromWireMediaInfo(
       type: 'video',
       width: count(wire.video.w),
       height: count(wire.video.h),
+      bitDepth: count(wire.video.bit_depth),
+      pixelFormat: text(wire.video.pix_fmt),
       hdr: hdr.length ? hdr : undefined,
     });
   }

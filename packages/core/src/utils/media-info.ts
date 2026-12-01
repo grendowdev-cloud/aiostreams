@@ -1,5 +1,10 @@
 import * as constants from './constants.js';
-import { normaliseLanguage, normaliseLangCode } from './languages.js';
+import {
+  CASTILIAN_PATTERN,
+  LATINO_PATTERN,
+  normaliseLanguage,
+  normaliseLangCode,
+} from './languages.js';
 
 export interface ParsedMediaTrack {
   /** The track's stream index in the file. */
@@ -80,6 +85,7 @@ type MediaInfoVideo = {
   h?: unknown;
   w?: unknown;
   bit_depth?: unknown;
+  pix_fmt?: unknown;
 };
 
 type MediaInfoFormat = {
@@ -97,31 +103,27 @@ export type MediaInfo = {
   has_chapters?: boolean;
 };
 
-const TITLE_LANG_OVERRIDES: Array<{
-  lang: string;
-  pattern: RegExp;
-  override: string;
-}> = [
-  { lang: 'spa', pattern: /latin/i, override: 'es-MX' },
-  { lang: 'por', pattern: /brazilian/i, override: 'pt-BR' },
-];
-
-function applyTitleOverride(
-  normalisedLang: string,
-  title: string | undefined
-): string {
-  if (!title) return normalisedLang;
-  const match = TITLE_LANG_OVERRIDES.find(
-    (entry) => entry.lang === normalisedLang && entry.pattern.test(title)
-  );
-  return match ? match.override : normalisedLang;
-}
-
 function resolveTrackLang(lang: unknown, title: unknown): string | undefined {
-  if (typeof lang !== 'string') return undefined;
-  const normCode = normaliseLangCode(lang);
-  const titleStr = typeof title === 'string' ? title : undefined;
-  return applyTitleOverride(normCode, titleStr);
+  const language = normaliseLanguage(lang);
+  if (typeof title !== 'string') return language;
+
+  const missingLanguage =
+    lang == null ||
+    (typeof lang === 'string' && ['', 'und'].includes(normaliseLangCode(lang)));
+  if (language === 'Spanish' || (!language && missingLanguage)) {
+    const castilian = CASTILIAN_PATTERN.test(title);
+    const latino = LATINO_PATTERN.test(title);
+    if (castilian !== latino) return castilian ? 'Castilian' : 'Latino';
+  }
+
+  if (
+    typeof lang === 'string' &&
+    normaliseLangCode(lang) === 'por' &&
+    /brazilian/i.test(title)
+  ) {
+    return 'Portuguese (Brazil)';
+  }
+  return language;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -201,17 +203,28 @@ function normaliseLanguageList(values: unknown[]): string[] {
   return out;
 }
 
-export function normaliseAudioTags(codec: unknown, profile: unknown): string[] {
+export function normaliseAudioTags(
+  codec: unknown,
+  profile: unknown,
+  title?: unknown
+): string[] {
   const codecStr = typeof codec === 'string' ? codec.toLowerCase().trim() : '';
   const profileStr =
     typeof profile === 'string' ? profile.toLowerCase().trim() : '';
   const format = audioFormat(codecStr, profileStr);
 
-  // ffprobe names these "Dolby TrueHD + Dolby Atmos", "DTS-HD MA + DTS:X"
+  const titleStr = typeof title === 'string' ? title : '';
+  const atmos =
+    profileStr.includes('atmos') ||
+    ((format === 'TrueHD' || format === 'DD+') && /\batmos\b/i.test(titleStr));
+  const dtsX =
+    profileStr.includes('dts:x') ||
+    (format?.startsWith('DTS') && /\bdts[: ._-]+x\b/i.test(titleStr));
+
   return [
     ...(format ? [format] : []),
-    ...(profileStr.includes('atmos') ? ['Atmos'] : []),
-    ...(profileStr.includes('dts:x') ? ['DTS:X'] : []),
+    ...(atmos ? ['Atmos'] : []),
+    ...(dtsX ? ['DTS:X'] : []),
   ];
 }
 
@@ -270,9 +283,14 @@ function normaliseVisualTags(
     else if (tag === 'hlg') tags.add('HLG');
     else if (tag === 'hdr') tags.add('HDR');
   }
-  if (typeof video?.bit_depth === 'number' && video.bit_depth >= 10) {
-    tags.add('10bit');
-  }
+  const pixelFormat = asTrackText(video?.pix_fmt);
+  const pixelDepth =
+    pixelFormat && /(?:p|^p0)(10|12|14|16)(?:le|be)?$/i.exec(pixelFormat)?.[1];
+  const bitDepth =
+    typeof video?.bit_depth === 'number' && video.bit_depth > 0
+      ? video.bit_depth
+      : Number(pixelDepth);
+  if (bitDepth >= 10) tags.add('10bit');
 
   return tags.size > 0 ? [...tags] : undefined;
 }
@@ -460,7 +478,7 @@ export function parseMediaInfo(
   );
 
   const trackAudioTags = audioTracks.map((track) =>
-    normaliseAudioTags(track.codec, track.profile)
+    normaliseAudioTags(track.codec, track.profile, track.title)
   );
   const audioTags = [...new Set(trackAudioTags.flat())];
 
@@ -474,7 +492,7 @@ export function parseMediaInfo(
 
   const audioTrackList = audioTracks.map((track, i) => ({
     index: asStreamIndex(track.index),
-    lang: normaliseLanguage(resolveTrackLang(track.lang, track.title)),
+    lang: resolveTrackLang(track.lang, track.title),
     codec: asTrackText(track.codec)?.toLowerCase(),
     title: asTrackText(track.title),
     tag: trackAudioTags[i][0],
@@ -489,7 +507,7 @@ export function parseMediaInfo(
   }));
   const subtitleTrackList = subtitleTracks.map((track) => ({
     index: asStreamIndex(track.index),
-    lang: normaliseLanguage(resolveTrackLang(track.lang, track.title)),
+    lang: resolveTrackLang(track.lang, track.title),
     codec: asTrackText(track.codec)?.toLowerCase(),
     title: asTrackText(track.title),
     default: track.default === true,

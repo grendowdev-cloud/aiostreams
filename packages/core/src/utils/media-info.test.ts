@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { toWireMediaInfo } from '../media-info/wire.js';
 import { parseMediaInfo, normaliseParsedMediaInfo } from './media-info.js';
 
 describe('parseMediaInfo', () => {
@@ -31,6 +32,60 @@ describe('parseMediaInfo', () => {
       video: { codec: 'hevc', w: 1920, h: 1080 },
     });
     assert.equal(result?.visualTags, undefined);
+  });
+
+  it('uses the stored pixel format when bit depth is unavailable', () => {
+    const result = parseMediaInfo(
+      toWireMediaInfo({
+        chapters: false,
+        tracks: [
+          {
+            index: 0,
+            type: 'video',
+            codec: 'hevc',
+            pixelFormat: 'yuv420p10le',
+          },
+        ],
+      })
+    );
+    assert.deepEqual(result?.visualTags, ['10bit']);
+    assert.equal(
+      parseMediaInfo({ video: { pix_fmt: 'yuv420p' } })?.visualTags,
+      undefined
+    );
+  });
+
+  it('adds explicitly named object audio while keeping the base audio format', () => {
+    const result = parseMediaInfo({
+      audio: [
+        { codec: 'truehd', title: 'TrueHD 7.1 Atmos' },
+        { codec: 'dts', profile: 'DTS-HD MA', title: 'DTS-HD MA 7.1' },
+        { codec: 'dts', profile: 'DTS-HD MA', title: 'DTS:X' },
+        { codec: 'aac', title: 'AAC commentary on Atmos' },
+      ],
+    });
+    assert.deepEqual(
+      result?.audioTracks?.map((t) => t.tags),
+      [['TrueHD', 'Atmos'], ['DTS-HD MA'], ['DTS-HD MA', 'DTS:X'], ['AAC']]
+    );
+  });
+
+  it('keeps unspecified Spanish distinct from both regional dubs', () => {
+    const result = parseMediaInfo({
+      audio: [
+        { lang: 'spa', title: 'DD 5.1' },
+        { lang: 'spa', title: 'Español de España' },
+        { lang: 'es-AR' },
+        { lang: 'es-ES', title: 'Latino' },
+        { lang: 'spa', title: 'Latino y Castellano' },
+      ],
+      subtitle: [{ lang: 'es-419' }, { lang: 'und', title: 'Castellano' }],
+    });
+    assert.deepEqual(
+      result?.audioTracks?.map((t) => t.lang),
+      ['Spanish', 'Castilian', 'Latino', 'Castilian', 'Spanish']
+    );
+    assert.deepEqual(result?.subtitles, ['Latino', 'Castilian']);
   });
 
   it('confirms the 10bit tag from bit depth alone, even without hdr info', () => {

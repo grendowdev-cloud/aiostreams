@@ -83,13 +83,20 @@ function indexFirst(
 }
 
 /** iso_639_1 code, optionally with a region suffix ("pt-br"), to entry. */
-const CODE_ENTRY_MAP = new Map<string, (typeof FULL_LANGUAGE_MAPPING)[number]>();
+const CODE_ENTRY_MAP = new Map<
+  string,
+  (typeof FULL_LANGUAGE_MAPPING)[number]
+>();
 for (const entry of FULL_LANGUAGE_MAPPING) {
   if (!entry.iso_639_1) continue;
   const lang = entry.iso_639_1.toLowerCase();
   indexFirst(CODE_ENTRY_MAP, lang, entry);
   if (entry.iso_3166_1) {
-    indexFirst(CODE_ENTRY_MAP, `${lang}-${entry.iso_3166_1.toLowerCase()}`, entry);
+    indexFirst(
+      CODE_ENTRY_MAP,
+      `${lang}-${entry.iso_3166_1.toLowerCase()}`,
+      entry
+    );
   }
 }
 
@@ -143,6 +150,32 @@ function findEntryByCode(
   return possible.find((lang) => lang.flag_priority) ?? possible[0];
 }
 
+export const CASTILIAN_PATTERN =
+  /(?<![a-z0-9])(?:castellano|castilian|espa[ñn]ol[ ._-]+de[ ._-]+espa[ñn]a|spanish[ ._-]*[(]?spain|es[-_]es)(?![a-z0-9])/i;
+export const LATINO_PATTERN =
+  /(?<![a-z0-9])(?:latino|latam|latin[ ._-]*american[oa]?|es[-_]419)(?![a-z0-9])/i;
+
+const LATIN_AMERICAN_REGIONS = new Set(
+  '419 ar bo br bz cl co cr cu do ec gt hn mx ni pa pe pr py sv uy ve'.split(
+    ' '
+  )
+);
+
+function regionalSpanish(code: string): 'Castilian' | 'Latino' | undefined {
+  const match = /^(?:es|spa)(?:[-_][a-z]{4})?[-_]([a-z]{2}|419)$/i.exec(code);
+  const region = match?.[1].toLowerCase();
+  if (region === 'es') return 'Castilian';
+  if (region && LATIN_AMERICAN_REGIONS.has(region)) return 'Latino';
+}
+
+/** Keep existing Spanish filters compatible with explicitly Castilian tracks. */
+export function matchesLanguage(preference: string, actual: string): boolean {
+  return (
+    preference === actual ||
+    (preference === 'Spanish' && actual === 'Castilian')
+  );
+}
+
 // Public utilities
 
 /** Normalise well-known BCP 47 variants to the canonical code used in FULL_LANGUAGE_MAPPING. */
@@ -160,6 +193,8 @@ export function mapLanguageCode(code: string): string {
 
 /** Convert a BCP 47 code (e.g. "pt-BR") to a LANGUAGES display name. */
 export function convertLangCodeToName(code: string): string | undefined {
+  const regional = regionalSpanish(code);
+  if (regional) return regional;
   const parts = code.split('-');
   // Only a two-part code matches on region; any other shape matches on its first part.
   const key =
@@ -198,6 +233,9 @@ function computeNormalisedLanguage(value: string): string | undefined {
 
   // each pass strips one trailing qualifier, so this always terminates
   while (raw) {
+    const regional = regionalSpanish(raw);
+    if (regional) return regional;
+    if (/^(?:castellano|spanish \(spain\))$/i.test(raw)) return 'Castilian';
     const byName = LANGUAGE_BY_NAME.get(raw.toLowerCase());
     if (byName) return byName;
 
@@ -266,6 +304,7 @@ const LANGUAGE_CODE_CACHE = new Map<string, string | undefined>();
 const LANGUAGE_CODE_CACHE_MAX = 1000;
 
 function computeLanguageCode(language: string): string | undefined {
+  if (language.toLowerCase() === 'castilian') return 'ES-ES';
   const possibleLangs = FULL_LANGUAGE_MAPPING.filter(
     (lang) =>
       lang.english_name
@@ -316,6 +355,7 @@ for (const entry of FULL_LANGUAGE_MAPPING) {
 export function languageToIso6392(language: string): string | undefined {
   const needle = language.trim().toLowerCase();
   if (!needle) return undefined;
+  if (needle === 'castilian') return 'spa';
   return ANY_NAME_ENTRY_MAP.get(needle)?.iso_639_2.toLowerCase();
 }
 
@@ -362,7 +402,7 @@ export function tagLanguage(tag: string): string | undefined {
   if (!key || key.length > MAX_INPUT_LENGTH) return undefined;
   if (TAG_LANGUAGE_CACHE.has(key)) return TAG_LANGUAGE_CACHE.get(key);
   const entry = findEntryByCode(key) ?? findEntryByCode(key.split(/[-_]/)[0]);
-  const name = entry && getLanguageDisplayName(entry);
+  const name = regionalSpanish(key) ?? (entry && getLanguageDisplayName(entry));
   if (TAG_LANGUAGE_CACHE.size >= NORMALISED_LANGUAGE_CACHE_MAX) {
     TAG_LANGUAGE_CACHE.clear();
   }
@@ -429,6 +469,7 @@ const languageEmojiMap: Record<string, string> = {
   swedish: '🇸🇪',
   norwegian: '🇳🇴',
   malay: '🇲🇾',
+  castilian: '🇪🇸',
   latino: '💃🏻',
   Latino: '🇲🇽',
 };

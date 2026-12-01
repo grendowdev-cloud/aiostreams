@@ -27,7 +27,11 @@ import {
 import { normaliseCountryCode } from '../utils/countries.js';
 import { partial_ratio } from 'fuzzball';
 import { formatBitrate, formatBytes } from '../formatters/utils.js';
-import { iso6391ToLanguage, languageToCode } from '../utils/languages.js';
+import {
+  iso6391ToLanguage,
+  languageToCode,
+  matchesLanguage,
+} from '../utils/languages.js';
 import { ReleaseDate } from '../metadata/tmdb.js';
 import { StreamContext, ExtendedMetadata } from './context.js';
 
@@ -1688,11 +1692,15 @@ class StreamFilterer {
       if (
         !skipLanguageFiltering &&
         this.userData.includedLanguages?.some((lang) =>
-          (file?.languages.length ? file.languages : ['Unknown']).includes(lang)
+          (file?.languages.length ? file.languages : ['Unknown']).some(
+            (actual) => matchesLanguage(lang, actual)
+          )
         )
       ) {
         const lang = this.userData.includedLanguages.find((lang) =>
-          (file?.languages.length ? file.languages : ['Unknown']).includes(lang)
+          (file?.languages.length ? file.languages : ['Unknown']).some(
+            (actual) => matchesLanguage(lang, actual)
+          )
         );
         this.incrementIncludedReason('language', lang!);
         return true;
@@ -1701,14 +1709,14 @@ class StreamFilterer {
       if (
         !skipSubtitleFiltering &&
         this.userData.includedSubtitles?.some((lang) =>
-          (file?.subtitles?.length ? file.subtitles : ['Unknown']).includes(
-            lang
+          (file?.subtitles?.length ? file.subtitles : ['Unknown']).some(
+            (actual) => matchesLanguage(lang, actual)
           )
         )
       ) {
         const lang = this.userData.includedSubtitles.find((lang) =>
-          (file?.subtitles?.length ? file.subtitles : ['Unknown']).includes(
-            lang
+          (file?.subtitles?.length ? file.subtitles : ['Unknown']).some(
+            (actual) => matchesLanguage(lang, actual)
           )
         );
         this.incrementIncludedReason('subtitle', lang!);
@@ -2026,7 +2034,9 @@ class StreamFilterer {
         !skipLanguageFiltering &&
         this.userData.excludedLanguages?.length &&
         (file?.languages.length ? file.languages : ['Unknown']).every((lang) =>
-          this.userData.excludedLanguages!.includes(lang as any)
+          this.userData.excludedLanguages!.some((excluded) =>
+            matchesLanguage(excluded, lang)
+          )
         )
       ) {
         this.incrementRemovalReason(
@@ -2041,7 +2051,9 @@ class StreamFilterer {
         this.userData.requiredLanguages &&
         this.userData.requiredLanguages.length > 0 &&
         !this.userData.requiredLanguages.some((lang) =>
-          (file?.languages.length ? file.languages : ['Unknown']).includes(lang)
+          (file?.languages.length ? file.languages : ['Unknown']).some(
+            (actual) => matchesLanguage(lang, actual)
+          )
         )
       ) {
         this.incrementRemovalReason(
@@ -2056,7 +2068,9 @@ class StreamFilterer {
         !skipSubtitleFiltering &&
         this.userData.excludedSubtitles?.length &&
         (file?.subtitles?.length ? file.subtitles : ['Unknown']).every((sub) =>
-          this.userData.excludedSubtitles!.includes(sub as any)
+          this.userData.excludedSubtitles!.some((excluded) =>
+            matchesLanguage(excluded, sub)
+          )
         )
       ) {
         this.incrementRemovalReason(
@@ -2071,7 +2085,9 @@ class StreamFilterer {
         this.userData.requiredSubtitles &&
         this.userData.requiredSubtitles.length > 0 &&
         !this.userData.requiredSubtitles.some((sub) =>
-          (file?.subtitles?.length ? file.subtitles : ['Unknown']).includes(sub)
+          (file?.subtitles?.length ? file.subtitles : ['Unknown']).some(
+            (actual) => matchesLanguage(sub, actual)
+          )
         )
       ) {
         this.incrementRemovalReason(
@@ -2426,8 +2442,7 @@ class StreamFilterer {
         : undefined;
 
       let finalBitrateRange:
-        | [number | undefined, number | undefined]
-        | undefined;
+        [number | undefined, number | undefined] | undefined;
       if (type === 'movie') {
         finalBitrateRange =
           normaliseBitrateRange(resolutionBitrateRange?.movies) ||

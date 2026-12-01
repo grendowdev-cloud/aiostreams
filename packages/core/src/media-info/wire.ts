@@ -34,6 +34,7 @@ export function toWireMediaInfo(record: MediaInfoRecord): MediaInfo {
           h: video.height,
           hdr: hdrTags(video),
           bit_depth: video.bitDepth,
+          pix_fmt: video.pixelFormat,
         }
       : undefined,
     audio: audio.map((t) => ({

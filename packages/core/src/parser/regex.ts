@@ -5,6 +5,7 @@
 // import { AUDIO_CHANNELS } from '../utils/constants';
 // import { FakeVisualTag } from '../utils/constants';
 import { constants } from '../utils/index.js';
+import { CASTILIAN_PATTERN, LATINO_PATTERN } from '../utils/languages.js';
 const createRegex = (pattern: string): RegExp =>
   new RegExp(
     `(?<![^\\s\\[(_\\-.,])(${pattern})(?=[\\s\\[(\\)\\]_.\\-,]|$)`,
@@ -157,7 +158,8 @@ export const PARSE_REGEX: PARSE_REGEX = {
     'Portuguese (Brazil)': createLanguageRegex(
       'portuguese[ .\\-_]?brazil|pt[ .\\-_]?br'
     ),
-    Spanish: createLanguageRegex('spanish|spa|esp'),
+    Spanish: createLanguageRegex('(?:spanish|espa[ñn]ol|spa|esp)'),
+    Castilian: createLanguageRegex(CASTILIAN_PATTERN.source),
     French: createLanguageRegex('french|fra|fr|vf|vff|vfi|vf2|vfq|truefrench'),
     German: createLanguageRegex('deu(tsch)?(land)?|ger(man)?'),
     Italian: createLanguageRegex('italian|ita'),
@@ -197,6 +199,6 @@ export const PARSE_REGEX: PARSE_REGEX = {
     Swedish: createLanguageRegex('swedish|swe'),
     Norwegian: createLanguageRegex('norwegian|nor'),
     Malay: createLanguageRegex('malay'),
-    Latino: createLanguageRegex('latino|lat'),
+    Latino: createLanguageRegex('(?:' + LATINO_PATTERN.source + '|lat)'),
   },
 };

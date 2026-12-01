@@ -1,5 +1,6 @@
 import { ParsedStream, SortCriterion, UserData } from '../db/schemas.js';
 import { createLogger, constants } from '../utils/index.js';
+import { matchesLanguage } from '../utils/languages.js';
 import { StreamContext } from './index.js';
 
 const logger = createLogger('sorter');
@@ -284,7 +285,9 @@ class StreamSorter {
             ? stream.parsedFile.languages
             : ['Unknown'];
           for (const language of effectiveLanguages) {
-            const idx = userData.preferredLanguages?.indexOf(language as any);
+            const idx = userData.preferredLanguages?.findIndex((preferred) =>
+              matchesLanguage(preferred, language)
+            );
             if (idx !== undefined && idx !== -1 && idx < minLanguageIndex) {
               minLanguageIndex = idx;
             }
@@ -300,7 +303,9 @@ class StreamSorter {
             ? stream.parsedFile.subtitles
             : ['Unknown'];
           for (const subtitle of effectiveSubtitles) {
-            const idx = userData.preferredSubtitles?.indexOf(subtitle as any);
+            const idx = userData.preferredSubtitles?.findIndex((preferred) =>
+              matchesLanguage(preferred, subtitle)
+            );
             if (idx !== undefined && idx !== -1 && idx < minSubtitleIndex) {
               minSubtitleIndex = idx;
             }

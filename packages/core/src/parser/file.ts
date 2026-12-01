@@ -126,14 +126,15 @@ class FileParser {
     if (parsed.group?.toLowerCase() === 'ind') {
       filenameForLangParsing = filenameForLangParsing.replace(/ind/i, '');
     }
-    const languages = [
-      ...new Set([
-        ...matchMultiplePatterns(filenameForLangParsing, PARSE_REGEX.languages),
-        ...(parsed.languages || [])
-          .map(mapParsedLanguageToKnown)
-          .filter((lang): lang is string => !!lang),
-      ]),
-    ];
+    const languages = new Set([
+      ...matchMultiplePatterns(filenameForLangParsing, PARSE_REGEX.languages),
+      ...(parsed.languages || [])
+        .map(mapParsedLanguageToKnown)
+        .filter((lang): lang is string => !!lang),
+    ]);
+    if (languages.has('Castilian') || languages.has('Latino')) {
+      languages.delete('Spanish');
+    }
 
     const releaseGroup = parsed.group;
     const title = parsedTitle;
@@ -144,7 +145,7 @@ class FileParser {
     return {
       resolution,
       quality,
-      languages,
+      languages: [...languages],
       subtitles: [],
       encode,
       audioChannels,
