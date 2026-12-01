@@ -9,6 +9,7 @@ import {
   normaliseReportedLanguage,
   isUnqualifiedSpanish,
   UNKNOWN_SPANISH,
+  reconcileSpanishAudioLanguages,
   normaliseLangCode,
   ServiceId,
 } from '../utils/index.js';
@@ -197,6 +198,13 @@ class StreamParser {
     parsedStream.message = this.getMessage(stream, parsedStream);
 
     parsedStream.parsedFile = this.getParsedFile(stream, parsedStream);
+    if (parsedStream.parsedFile) {
+      const { languages, audioTracks } = parsedStream.parsedFile;
+      parsedStream.parsedFile.languages = reconcileSpanishAudioLanguages(
+        languages,
+        audioTracks
+      );
+    }
 
     const infoHash = stream.infoHash ?? this.getInfoHash(stream, parsedStream);
     parsedStream.torrent = {

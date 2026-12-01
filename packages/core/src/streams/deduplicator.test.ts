@@ -117,6 +117,29 @@ describe('mergeLanguagesAndSubtitles', () => {
     assert.equal(winner.parsedFile?.mediaInfoQuality, 'addon');
   });
 
+  it('drops a generic Spanish hint when a duplicate has a regional label', () => {
+    const winner = makeStream('addon', ['Spanish (Unknown)', 'English'], []);
+    const other = makeStream('addon', ['Spanish'], []);
+    merge(winner, [other]);
+    assert.deepEqual(winner.parsedFile?.languages, ['English', 'Spanish']);
+  });
+
+  it('keeps generic Spanish when a probe identifies a separate audio track', () => {
+    const winner = makeStream('addon', ['Spanish'], []);
+    const probe = makeStream('probe', ['Spanish', 'Spanish (Unknown)'], []);
+    const audioTracks = [
+      { index: 1, lang: 'Spanish' },
+      { index: 2, lang: 'Spanish (Unknown)' },
+    ];
+    if (probe.parsedFile) probe.parsedFile.audioTracks = audioTracks;
+    merge(winner, [probe]);
+    assert.deepEqual(winner.parsedFile?.languages, [
+      'Spanish',
+      'Spanish (Unknown)',
+    ]);
+    assert.deepEqual(winner.parsedFile?.audioTracks, audioTracks);
+  });
+
   it('falls back to merging everything when nobody has any tier', () => {
     const winner = makeStream(undefined, [], []);
     const other1 = makeStream(undefined, ['English'], []);

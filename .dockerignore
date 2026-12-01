@@ -6,4 +6,5 @@
 **/.next
 **/data
 .env
+scripts/custom/
 .git

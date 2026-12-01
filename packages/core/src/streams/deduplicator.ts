@@ -9,6 +9,7 @@ import {
   getSimpleTextHash,
   constants,
   hasTrackLists,
+  reconcileSpanishAudioLanguages,
 } from '../utils/index.js';
 import StreamUtils, { shouldPassthroughStage } from './utils.js';
 import { shouldProxyStream } from './proxifier.js';
@@ -629,12 +630,22 @@ class StreamDeduplicator {
           : undefined;
       if (fields.includes('languages')) {
         if (probed) {
-          winner.parsedFile.languages = probed.languages ?? [];
+          winner.parsedFile.languages = reconcileSpanishAudioLanguages(
+            probed.languages ?? [],
+            probed.audioTracks
+          );
           winner.parsedFile.audioTracks = probed.audioTracks;
         } else {
-          winner.parsedFile.languages = arrayMerge(
+          const languages = arrayMerge(
             [],
             pool.flatMap((s) => s.parsedFile?.languages ?? [])
+          );
+          const audioTracks = pool.find(
+            (s) => s.parsedFile?.audioTracks?.length
+          )?.parsedFile?.audioTracks;
+          winner.parsedFile.languages = reconcileSpanishAudioLanguages(
+            languages,
+            audioTracks
           );
         }
       }

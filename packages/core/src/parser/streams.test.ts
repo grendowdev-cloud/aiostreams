@@ -2,7 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 // Use the normal core entry point to initialise the parser's dependency graph.
 import '../index.js';
-import { UserDataSchema } from '../db/schemas.js';
+import { UserDataSchema, type Addon } from '../db/schemas.js';
+import { MeteorPreset } from '../presets/meteor.js';
 import { LANGUAGES, matchesLanguage } from '../utils/index.js';
 import StreamParser from './streams.js';
 
@@ -20,6 +21,24 @@ describe('convertISO6392ToLanguage', () => {
 });
 
 describe('Spanish language preferences', () => {
+  it('uses the regional filename hint over a generic Meteor audio label', () => {
+    const MeteorParser = MeteorPreset.getParser();
+    const meteor = new MeteorParser({ instanceId: 'meteor-test' } as Addon);
+
+    for (const [filename, expected] of [
+      ['Example.2024.1080p.Castellano.mp4', 'Spanish'],
+      ['Example.2024.1080p.mp4', 'Spanish (Unknown)'],
+    ]) {
+      const parsed = meteor.parse({
+        infoHash: 'a'.repeat(40),
+        behaviorHints: { filename },
+        description: '🌐 es',
+      });
+      assert.ok(!('skip' in parsed));
+      assert.deepEqual(parsed.parsedFile?.languages, [expected]);
+    }
+  });
+
   it('keeps the existing options and migrates legacy Castilian preferences', () => {
     assert.equal(
       LANGUAGES.some((language) =>

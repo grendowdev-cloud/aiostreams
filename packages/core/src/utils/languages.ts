@@ -172,6 +172,29 @@ export const LATINO_PATTERN = new RegExp(
 
 export const UNKNOWN_SPANISH = 'Spanish (Unknown)';
 
+/** Regional labels supersede generic hints unless the audio tracks distinguish them. */
+export function reconcileSpanishAudioLanguages(
+  languages: string[],
+  audioTracks?: ReadonlyArray<{ lang?: string }>
+): string[] {
+  const isRegionalSpanish = (lang: string) =>
+    lang === 'Spanish' || lang === 'Latino';
+  if (
+    !languages.includes(UNKNOWN_SPANISH) ||
+    !languages.some(isRegionalSpanish)
+  ) {
+    return languages;
+  }
+
+  const trackLanguages = new Set(audioTracks?.map((track) => track.lang));
+  if (trackLanguages.has(UNKNOWN_SPANISH)) {
+    return languages.filter(
+      (lang) => !isRegionalSpanish(lang) || trackLanguages.has(lang)
+    );
+  }
+  return languages.filter((lang) => lang !== UNKNOWN_SPANISH);
+}
+
 export function isUnqualifiedSpanish(value: string): boolean {
   return /^(?:es|spa|spanish|espa[ñn]ol|spanish \(unknown\))$/i.test(
     value.trim()
