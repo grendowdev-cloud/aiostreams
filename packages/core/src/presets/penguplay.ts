@@ -14,7 +14,11 @@ import {
   getRegexForTextAfterEmojis,
 } from '../parser/index.js';
 import { arrayMerge } from '../parser/merge.js';
-import { appConfig, constants, normaliseLanguage } from '../utils/index.js';
+import {
+  appConfig,
+  constants,
+  normaliseReportedLanguage,
+} from '../utils/index.js';
 
 const TITLE_LINE = getRegexForTextAfterEmojis(['🍿', '📡']);
 const SOURCE_LINE = getRegexForTextAfterEmojis(['🛰️']);
@@ -65,8 +69,10 @@ function languages(...values: (string | undefined)[]): string[] {
 function toLanguage(entry: string): string | undefined {
   const value = entry.trim();
   return (
-    normaliseLanguage(value) ??
-    normaliseLanguage(value.replace(/\s*[-(].*$/, '').replace(/\s+\d+$/, ''))
+    normaliseReportedLanguage(value) ??
+    normaliseReportedLanguage(
+      value.replace(/\s*[-(].*$/, '').replace(/\s+\d+$/, '')
+    )
   );
 }
 

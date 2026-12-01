@@ -89,7 +89,11 @@ const SortCriterion = z.object({
 export type SortCriterion = z.infer<typeof SortCriterion>;
 
 const StreamTypes = z.enum(constants.STREAM_TYPES);
-const Languages = z.enum(constants.LANGUAGES);
+const Languages = z.preprocess(
+  (value: (typeof constants.LANGUAGES)[number] | 'Castilian') =>
+    value === 'Castilian' ? 'Spanish' : value,
+  z.enum(constants.LANGUAGES)
+);
 
 export const FormatterTemplateShape = z.object({
   name: formatterTemplate(),

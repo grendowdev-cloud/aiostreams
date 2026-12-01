@@ -732,12 +732,11 @@ export async function getStreams(
 
   const pipelineTtl = appConfig.resources.cache.pipeline.ttl;
   const usePipelineCache = !preCaching && pipelineTtl > 0;
-  // Hash the full userData: it captures everything the pipeline output depends
-  // on
+  // Scope cached results to the configuration and the running build.
   let pipelineCacheKey = '';
   if (usePipelineCache) {
     pipelineCacheKey = `${getSimpleTextHash(
-      JSON.stringify(ctx.userData)
+      JSON.stringify([appConfig.bootstrap.tag, ctx.userData])
     )}:${type}:${id}`;
     const cached = await pipelineResultCache.get(pipelineCacheKey);
     if (cached !== undefined) {

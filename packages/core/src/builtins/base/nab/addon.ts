@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { ParsedId } from '../../../utils/id-parser.js';
 import {
   getTimeTakenSincePoint,
-  normaliseLanguage,
+  normaliseReportedLanguage,
   normaliseParsedMediaInfo,
   ParsedMediaInfo,
 } from '../../../utils/index.js';
@@ -38,7 +38,7 @@ export function parseNabLanguages(
     .split(',')
     .map((v) => v.trim())
     .filter(Boolean)
-    .map((v) => normaliseLanguage(v))
+    .map((v) => normaliseReportedLanguage(v))
     .filter((v): v is string => !!v)
     .filter((v) => {
       if (seen.has(v)) return false;

@@ -75,7 +75,9 @@ describe('parseMediaInfo', () => {
       audio: [
         { lang: 'spa', title: 'DD 5.1' },
         { lang: 'spa', title: 'Español de España' },
-        { lang: 'es-AR' },
+        { lang: 'spa', title: 'Latin American' },
+        { lang: 'Castilian' },
+        { lang: 'Spanish (Argentina)' },
         { lang: 'es-ES', title: 'Latino' },
         { lang: 'spa', title: 'Latino y Castellano' },
       ],
@@ -83,9 +85,22 @@ describe('parseMediaInfo', () => {
     });
     assert.deepEqual(
       result?.audioTracks?.map((t) => t.lang),
-      ['Spanish', 'Castilian', 'Latino', 'Castilian', 'Spanish']
+      [
+        'Spanish (Unknown)',
+        'Spanish',
+        'Latino',
+        'Spanish',
+        'Latino',
+        'Spanish',
+        'Spanish (Unknown)',
+      ]
     );
-    assert.deepEqual(result?.subtitles, ['Latino', 'Castilian']);
+    assert.deepEqual(result?.languages, [
+      'Spanish (Unknown)',
+      'Spanish',
+      'Latino',
+    ]);
+    assert.deepEqual(result?.subtitles, ['Latino', 'Spanish']);
   });
 
   it('confirms the 10bit tag from bit depth alone, even without hdr info', () => {

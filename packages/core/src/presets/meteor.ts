@@ -8,7 +8,11 @@ import {
   ParsedFile,
 } from '../db/index.js';
 import { baseOptions, Preset } from './preset.js';
-import { constants, normaliseLanguage, ServiceId } from '../utils/index.js';
+import {
+  constants,
+  normaliseReportedLanguage,
+  ServiceId,
+} from '../utils/index.js';
 import { config as appConfig } from '../config/index.js';
 import {
   StreamParser,
@@ -53,7 +57,7 @@ function languagesAfter(
   const flags = getLanguagesAfterMarker(description, marker);
   if (flags?.length) return flags;
   const languages = codesAfter(description, marker).map(
-    (code) => LANGUAGE_ALIASES[code] ?? normaliseLanguage(code)
+    (code) => LANGUAGE_ALIASES[code] ?? normaliseReportedLanguage(code)
   );
   return [...new Set(languages)].filter((l): l is string => !!l);
 }

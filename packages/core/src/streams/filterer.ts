@@ -31,6 +31,7 @@ import {
   iso6391ToLanguage,
   languageToCode,
   matchesLanguage,
+  UNKNOWN_SPANISH,
 } from '../utils/languages.js';
 import { ReleaseDate } from '../metadata/tmdb.js';
 import { StreamContext, ExtendedMetadata } from './context.js';
@@ -841,11 +842,13 @@ class StreamFilterer {
       ) {
         return;
       }
-      const inferredLanguage = iso6391ToLanguage(lang);
+      const inferredLanguage =
+        lang === 'es' ? UNKNOWN_SPANISH : iso6391ToLanguage(lang);
       if (
         inferredLanguage &&
         !stream.parsedFile.languages.includes(inferredLanguage) &&
-        LANGUAGES.includes(inferredLanguage as any)
+        (inferredLanguage === UNKNOWN_SPANISH ||
+          LANGUAGES.includes(inferredLanguage as any))
       ) {
         stream.parsedFile.languages.push(inferredLanguage);
         logger.debug(
@@ -881,7 +884,10 @@ class StreamFilterer {
       const covered =
         specificLanguages.length === 0 ||
         specificLanguages.some((language) => {
-          const code = languageToCode(language)?.toLowerCase();
+          const code =
+            language === UNKNOWN_SPANISH
+              ? 'es'
+              : languageToCode(language)?.toLowerCase();
           return code && expected.some((t) => t.language === code);
         });
       if (!covered) {

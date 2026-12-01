@@ -2,7 +2,11 @@ import { PARSE_REGEX } from './regex.js';
 import { ParsedFile } from '../db/schemas.js';
 import { parseTorrentTitleCached } from './title.js';
 import { RESOLUTIONS } from '../utils/constants.js';
-import { mapLanguageCode, convertLangCodeToName } from '../utils/languages.js';
+import {
+  mapLanguageCode,
+  convertLangCodeToName,
+  UNKNOWN_SPANISH,
+} from '../utils/languages.js';
 
 /** The pattern tables are module constants, so their entries are built once. */
 const patternEntries = new WeakMap<
@@ -132,8 +136,8 @@ class FileParser {
         .map(mapParsedLanguageToKnown)
         .filter((lang): lang is string => !!lang),
     ]);
-    if (languages.has('Castilian') || languages.has('Latino')) {
-      languages.delete('Spanish');
+    if (languages.has('Spanish') || languages.has('Latino')) {
+      languages.delete(UNKNOWN_SPANISH);
     }
 
     const releaseGroup = parsed.group;

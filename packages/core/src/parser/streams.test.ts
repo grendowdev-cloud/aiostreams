@@ -2,6 +2,8 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 // Use the normal core entry point to initialise the parser's dependency graph.
 import '../index.js';
+import { UserDataSchema } from '../db/schemas.js';
+import { LANGUAGES, matchesLanguage } from '../utils/index.js';
 import StreamParser from './streams.js';
 
 const parser = Object.create(StreamParser.prototype) as {
@@ -13,5 +15,27 @@ describe('convertISO6392ToLanguage', () => {
     assert.equal(parser.convertISO6392ToLanguage('ger'), 'German');
     assert.equal(parser.convertISO6392ToLanguage('fre'), 'French');
     assert.equal(parser.convertISO6392ToLanguage('dut'), 'Dutch');
+    assert.equal(parser.convertISO6392ToLanguage('spa'), 'Spanish (Unknown)');
+  });
+});
+
+describe('Spanish language preferences', () => {
+  it('keeps the existing options and migrates legacy Castilian preferences', () => {
+    assert.equal(
+      LANGUAGES.some((language) =>
+        /^(?:Castilian|Spanish \(Unknown\))$/.test(language)
+      ),
+      false
+    );
+    assert.deepEqual(
+      UserDataSchema.shape.preferredLanguages.parse(['Castilian', 'Latino']),
+      ['Spanish', 'Latino']
+    );
+  });
+
+  it('keeps ambiguous tracks out of both regional filters', () => {
+    assert.equal(matchesLanguage('Spanish', 'Spanish (Unknown)'), false);
+    assert.equal(matchesLanguage('Latino', 'Spanish (Unknown)'), false);
+    assert.equal(matchesLanguage('Unknown', 'Spanish (Unknown)'), true);
   });
 });

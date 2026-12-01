@@ -2,6 +2,8 @@ import * as constants from './constants.js';
 import {
   CASTILIAN_PATTERN,
   LATINO_PATTERN,
+  UNKNOWN_SPANISH,
+  normaliseReportedLanguage,
   normaliseLanguage,
   normaliseLangCode,
 } from './languages.js';
@@ -104,25 +106,17 @@ export type MediaInfo = {
 };
 
 function resolveTrackLang(lang: unknown, title: unknown): string | undefined {
-  const language = normaliseLanguage(lang);
+  const raw = typeof lang === 'string' ? normaliseLangCode(lang) : '';
+  const language = normaliseReportedLanguage(raw);
   if (typeof title !== 'string') return language;
 
-  const missingLanguage =
-    lang == null ||
-    (typeof lang === 'string' && ['', 'und'].includes(normaliseLangCode(lang)));
-  if (language === 'Spanish' || (!language && missingLanguage)) {
-    const castilian = CASTILIAN_PATTERN.test(title);
+  if (language === UNKNOWN_SPANISH || raw === '' || raw === 'und') {
+    const spanish = CASTILIAN_PATTERN.test(title);
     const latino = LATINO_PATTERN.test(title);
-    if (castilian !== latino) return castilian ? 'Castilian' : 'Latino';
+    if (spanish !== latino) return spanish ? 'Spanish' : 'Latino';
   }
 
-  if (
-    typeof lang === 'string' &&
-    normaliseLangCode(lang) === 'por' &&
-    /brazilian/i.test(title)
-  ) {
-    return 'Portuguese (Brazil)';
-  }
+  if (raw === 'por' && /brazilian/i.test(title)) return 'Portuguese (Brazil)';
   return language;
 }
 

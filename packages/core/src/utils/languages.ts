@@ -8,7 +8,12 @@ import { FULL_LANGUAGE_MAPPING, LANGUAGES } from './language-list.js';
 export function getLanguageDisplayName(entry: {
   internal_english_name?: string;
   english_name: string;
+  iso_639_1?: string | null;
+  iso_3166_1?: string | null;
 }): string {
+  if (entry.iso_639_1 === 'es' && entry.iso_3166_1) {
+    return regionalSpanish('es-' + entry.iso_3166_1) ?? UNKNOWN_SPANISH;
+  }
   if (entry.internal_english_name) return entry.internal_english_name;
   return entry.english_name.split(/;|\(/)[0].trim();
 }
@@ -151,28 +156,43 @@ function findEntryByCode(
 }
 
 export const CASTILIAN_PATTERN =
-  /(?<![a-z0-9])(?:castellano|castilian|espa[ñn]ol[ ._-]+de[ ._-]+espa[ñn]a|spanish[ ._-]*[(]?spain|es[-_]es)(?![a-z0-9])/i;
-export const LATINO_PATTERN =
-  /(?<![a-z0-9])(?:latino|latam|latin[ ._-]*american[oa]?|es[-_]419)(?![a-z0-9])/i;
-
+  /(?<![a-z0-9])(?:castellano|castilian|espa[ñn]ol[ ._-]+de[ ._-]+espa[ñn]a|spanish[ ._-]*[(]?spain|(?:es|spa)[-_]es)(?![a-z0-9])/i;
 const LATIN_AMERICAN_REGIONS = new Set(
   '419 ar bo br bz cl co cr cu do ec gt hn mx ni pa pe pr py sv uy ve'.split(
     ' '
   )
 );
 
-function regionalSpanish(code: string): 'Castilian' | 'Latino' | undefined {
-  const match = /^(?:es|spa)(?:[-_][a-z]{4})?[-_]([a-z]{2}|419)$/i.exec(code);
-  const region = match?.[1].toLowerCase();
-  if (region === 'es') return 'Castilian';
-  if (region && LATIN_AMERICAN_REGIONS.has(region)) return 'Latino';
+export const LATINO_PATTERN = new RegExp(
+  '(?<![a-z0-9])(?:latino|latam|latin[ ._-]*american[oa]?|(?:es|spa)[-_](?:' +
+    [...LATIN_AMERICAN_REGIONS].join('|') +
+    '))(?![a-z0-9])',
+  'i'
+);
+
+export const UNKNOWN_SPANISH = 'Spanish (Unknown)';
+
+export function isUnqualifiedSpanish(value: string): boolean {
+  return /^(?:es|spa|spanish|espa[ñn]ol|spanish \(unknown\))$/i.test(
+    value.trim()
+  );
 }
 
-/** Keep existing Spanish filters compatible with explicitly Castilian tracks. */
+function regionalSpanish(
+  code: string
+): 'Spanish' | 'Latino' | typeof UNKNOWN_SPANISH | undefined {
+  const match = /^(?:es|spa)(?:[-_][a-z]{4})?[-_]([a-z]{2}|419)$/i.exec(code);
+  const region = match?.[1].toLowerCase();
+  if (region === 'es') return 'Spanish';
+  if (region)
+    return LATIN_AMERICAN_REGIONS.has(region) ? 'Latino' : UNKNOWN_SPANISH;
+}
+
+/** The existing Unknown filter also covers Spanish with no confirmed region. */
 export function matchesLanguage(preference: string, actual: string): boolean {
   return (
     preference === actual ||
-    (preference === 'Spanish' && actual === 'Castilian')
+    (preference === 'Unknown' && actual === UNKNOWN_SPANISH)
   );
 }
 
@@ -193,6 +213,7 @@ export function mapLanguageCode(code: string): string {
 
 /** Convert a BCP 47 code (e.g. "pt-BR") to a LANGUAGES display name. */
 export function convertLangCodeToName(code: string): string | undefined {
+  if (isUnqualifiedSpanish(code)) return UNKNOWN_SPANISH;
   const regional = regionalSpanish(code);
   if (regional) return regional;
   const parts = code.split('-');
@@ -227,6 +248,13 @@ export function normaliseLanguage(value: unknown): string | undefined {
   return result;
 }
 
+/** Normalise a source's raw audio or subtitle language, which may omit region. */
+export function normaliseReportedLanguage(value: string): string | undefined {
+  return isUnqualifiedSpanish(value)
+    ? UNKNOWN_SPANISH
+    : normaliseLanguage(value);
+}
+
 function computeNormalisedLanguage(value: string): string | undefined {
   let raw = value.trim();
   if (raw.length > MAX_INPUT_LENGTH) return undefined;
@@ -235,7 +263,11 @@ function computeNormalisedLanguage(value: string): string | undefined {
   while (raw) {
     const regional = regionalSpanish(raw);
     if (regional) return regional;
-    if (/^(?:castellano|spanish \(spain\))$/i.test(raw)) return 'Castilian';
+    if (/^(?:castellano|castilian|spanish \(spain\))$/i.test(raw))
+      return 'Spanish';
+    if (raw.toLowerCase() !== 'spanish' && isUnqualifiedSpanish(raw)) {
+      return UNKNOWN_SPANISH;
+    }
     const byName = LANGUAGE_BY_NAME.get(raw.toLowerCase());
     if (byName) return byName;
 
@@ -304,7 +336,6 @@ const LANGUAGE_CODE_CACHE = new Map<string, string | undefined>();
 const LANGUAGE_CODE_CACHE_MAX = 1000;
 
 function computeLanguageCode(language: string): string | undefined {
-  if (language.toLowerCase() === 'castilian') return 'ES-ES';
   const possibleLangs = FULL_LANGUAGE_MAPPING.filter(
     (lang) =>
       lang.english_name
@@ -355,7 +386,7 @@ for (const entry of FULL_LANGUAGE_MAPPING) {
 export function languageToIso6392(language: string): string | undefined {
   const needle = language.trim().toLowerCase();
   if (!needle) return undefined;
-  if (needle === 'castilian') return 'spa';
+  if (needle === UNKNOWN_SPANISH.toLowerCase()) return 'spa';
   return ANY_NAME_ENTRY_MAP.get(needle)?.iso_639_2.toLowerCase();
 }
 
@@ -469,7 +500,6 @@ const languageEmojiMap: Record<string, string> = {
   swedish: '🇸🇪',
   norwegian: '🇳🇴',
   malay: '🇲🇾',
-  castilian: '🇪🇸',
   latino: '💃🏻',
   Latino: '🇲🇽',
 };

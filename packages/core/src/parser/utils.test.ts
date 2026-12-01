@@ -37,6 +37,9 @@ describe('convertFlagToLanguage', () => {
   it('maps a recognized flag to its language', () => {
     assert.equal(convertFlagToLanguage('🇬🇧'), 'English');
     assert.equal(convertFlagToLanguage('🇫🇷'), 'French');
+    assert.equal(convertFlagToLanguage('🇪🇸'), 'Spanish');
+    assert.equal(convertFlagToLanguage('🇲🇽'), 'Latino');
+    assert.equal(convertFlagToLanguage('🇦🇷'), 'Latino');
   });
 
   it('returns undefined for a flag with no mapped language', () => {
@@ -157,7 +160,7 @@ describe('regional Spanish in filenames', () => {
   it('distinguishes explicit release labels and generic Spanish', () => {
     assert.deepEqual(
       FileParser.parse('Example.2024.1080p.Castellano_WEB-DL.mkv').languages,
-      ['Castilian']
+      ['Spanish']
     );
     assert.deepEqual(
       FileParser.parse('Example.2024.1080p.Spanish.Latino.WEB-DL.mkv')
@@ -166,7 +169,11 @@ describe('regional Spanish in filenames', () => {
     );
     assert.deepEqual(
       FileParser.parse('Example.2024.1080p.Spanish.WEB-DL.mkv').languages,
-      ['Spanish']
+      ['Spanish (Unknown)']
+    );
+    assert.deepEqual(
+      FileParser.parse('Example.2024.1080p.es-MX.es-ES.WEB-DL.mkv').languages,
+      ['Spanish', 'Latino']
     );
   });
 });

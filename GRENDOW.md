@@ -28,6 +28,12 @@ El workflow valida la base y ejecuta las pruebas. Luego publica linux/amd64 y li
 en ghcr.io/grendowdev-cloud/aiostreams. El tag Grendow de mayor versión se promociona
 a latest tras publicar su imagen. En Coolify, usa el tag versionado para poder volver al anterior.
 
+## Audio y subtítulos en español
+
+En filtros y ordenación, Spanish corresponde a España y Latino a Latinoamérica.
+Una pista con español sin región aparece como Spanish (Unknown) y puede coincidir con
+el filtro general Unknown. Las configuraciones con Castilian se leen como Spanish.
+
 ## Resultados en Nuvio
 
 La descripción del primer resultado reproducible anuncia una release oficial posterior a la

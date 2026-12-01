@@ -6,7 +6,9 @@ import {
   Env,
   FULL_LANGUAGE_MAPPING,
   getLanguageDisplayName,
-  normaliseLanguage,
+  normaliseReportedLanguage,
+  isUnqualifiedSpanish,
+  UNKNOWN_SPANISH,
   normaliseLangCode,
   ServiceId,
 } from '../utils/index.js';
@@ -716,11 +718,12 @@ class StreamParser {
   /** Languages of `stream.subtitles`, for presets whose attached subs ship with the release. */
   protected attachedSubtitleLanguages(stream: Stream): string[] {
     return (stream.subtitles ?? [])
-      .map((subtitle) => normaliseLanguage(subtitle.lang))
+      .map((subtitle) => normaliseReportedLanguage(subtitle.lang))
       .filter((language) => language !== undefined);
   }
 
   protected convertISO6392ToLanguage(code: string): string | undefined {
+    if (isUnqualifiedSpanish(code)) return UNKNOWN_SPANISH;
     const normalised = normaliseLangCode(code);
     const lang = FULL_LANGUAGE_MAPPING.find(
       (language) => language.iso_639_2 === normalised

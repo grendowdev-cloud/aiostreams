@@ -5,7 +5,11 @@
 // import { AUDIO_CHANNELS } from '../utils/constants';
 // import { FakeVisualTag } from '../utils/constants';
 import { constants } from '../utils/index.js';
-import { CASTILIAN_PATTERN, LATINO_PATTERN } from '../utils/languages.js';
+import {
+  CASTILIAN_PATTERN,
+  LATINO_PATTERN,
+  UNKNOWN_SPANISH,
+} from '../utils/languages.js';
 const createRegex = (pattern: string): RegExp =>
   new RegExp(
     `(?<![^\\s\\[(_\\-.,])(${pattern})(?=[\\s\\[(\\)\\]_.\\-,]|$)`,
@@ -39,7 +43,8 @@ type PARSE_REGEX = {
   languages: Omit<
     Record<(typeof constants.LANGUAGES)[number], RegExp>,
     'Unknown' | 'Original'
-  >;
+  > &
+    Record<typeof UNKNOWN_SPANISH, RegExp>;
   encodes: Omit<Record<(typeof constants.ENCODES)[number], RegExp>, 'Unknown'>;
 };
 
@@ -158,8 +163,8 @@ export const PARSE_REGEX: PARSE_REGEX = {
     'Portuguese (Brazil)': createLanguageRegex(
       'portuguese[ .\\-_]?brazil|pt[ .\\-_]?br'
     ),
-    Spanish: createLanguageRegex('(?:spanish|espa[ñn]ol|spa|esp)'),
-    Castilian: createLanguageRegex(CASTILIAN_PATTERN.source),
+    Spanish: createLanguageRegex(CASTILIAN_PATTERN.source),
+    [UNKNOWN_SPANISH]: createLanguageRegex('(?:spanish|espa[ñn]ol|spa|esp)'),
     French: createLanguageRegex('french|fra|fr|vf|vff|vfi|vf2|vfq|truefrench'),
     German: createLanguageRegex('deu(tsch)?(land)?|ger(man)?'),
     Italian: createLanguageRegex('italian|ita'),
