@@ -40,12 +40,14 @@ describe('Spanish language preferences', () => {
     }
   });
 
-  it('keeps the existing options and migrates legacy Castilian preferences', () => {
-    assert.equal(
-      LANGUAGES.some((language) =>
-        /^(?:Castilian|Spanish \(Unknown\))$/.test(language)
-      ),
-      false
+  it('allows selecting unqualified Spanish and migrates legacy Castilian preferences', () => {
+    assert.ok(LANGUAGES.includes('Spanish (Unknown)'));
+    assert.deepEqual(
+      UserDataSchema.shape.requiredLanguages.parse([
+        'Spanish',
+        'Spanish (Unknown)',
+      ]),
+      ['Spanish', 'Spanish (Unknown)']
     );
     assert.deepEqual(
       UserDataSchema.shape.preferredLanguages.parse(['Castilian', 'Latino']),
@@ -56,6 +58,8 @@ describe('Spanish language preferences', () => {
   it('keeps ambiguous tracks out of both regional filters', () => {
     assert.equal(matchesLanguage('Spanish', 'Spanish (Unknown)'), false);
     assert.equal(matchesLanguage('Latino', 'Spanish (Unknown)'), false);
+    assert.equal(matchesLanguage('Spanish (Unknown)', 'Spanish (Unknown)'), true);
+    assert.equal(matchesLanguage('Spanish (Unknown)', 'Unknown'), false);
     assert.equal(matchesLanguage('Unknown', 'Spanish (Unknown)'), true);
   });
 });

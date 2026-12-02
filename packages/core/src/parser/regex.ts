@@ -43,8 +43,7 @@ type PARSE_REGEX = {
   languages: Omit<
     Record<(typeof constants.LANGUAGES)[number], RegExp>,
     'Unknown' | 'Original'
-  > &
-    Record<typeof UNKNOWN_SPANISH, RegExp>;
+  >;
   encodes: Omit<Record<(typeof constants.ENCODES)[number], RegExp>, 'Unknown'>;
 };
 

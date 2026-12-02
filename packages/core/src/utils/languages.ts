@@ -1,4 +1,10 @@
-import { FULL_LANGUAGE_MAPPING, LANGUAGES } from './language-list.js';
+import {
+  FULL_LANGUAGE_MAPPING,
+  LANGUAGES,
+  UNKNOWN_SPANISH,
+} from './language-list.js';
+
+export { UNKNOWN_SPANISH } from './language-list.js';
 
 /**
  * Returns the canonical display name for a language entry.
@@ -169,8 +175,6 @@ export const LATINO_PATTERN = new RegExp(
     '))(?![a-z0-9])',
   'i'
 );
-
-export const UNKNOWN_SPANISH = 'Spanish (Unknown)';
 
 /** Reconcile audio language hints using any known track languages. */
 export function reconcileSpanishAudioLanguages(

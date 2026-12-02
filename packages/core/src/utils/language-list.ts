@@ -2010,6 +2010,8 @@ export const FULL_LANGUAGE_MAPPING: LanguageEntry[] = [
   },
 ];
 
+export const UNKNOWN_SPANISH = 'Spanish (Unknown)';
+
 /** The languages streams are filtered and sorted by. */
 export const LANGUAGES = [
   'English',
@@ -2020,6 +2022,7 @@ export const LANGUAGES = [
   'Portuguese',
   'Portuguese (Brazil)',
   'Spanish',
+  UNKNOWN_SPANISH,
   'French',
   'German',
   'Italian',
