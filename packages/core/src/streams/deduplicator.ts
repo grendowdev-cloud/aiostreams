@@ -9,6 +9,7 @@ import {
   getSimpleTextHash,
   constants,
   hasTrackLists,
+  normaliseAudioTags,
   reconcileSpanishAudioLanguages,
 } from '../utils/index.js';
 import StreamUtils, { shouldPassthroughStage } from './utils.js';
@@ -608,8 +609,8 @@ class StreamDeduplicator {
    * Merge parsed `languages`/`subtitles` plus actual subtitle tracks from
    * sources at the best mediaInfoQuality tier present, discarding lower
    * tiers. If nobody has a tier, merges everything as a best effort. A probe
-   * describes the whole file, so at that tier languages and tracks are copied
-   * from one probed source instead of unioned, the first with track lists.
+   * describes the whole file, so copy its tracks and their audio tags from the
+   * same source.
    */
   private mergeLanguagesAndSubtitles(
     winner: ParsedStream,
@@ -631,7 +632,26 @@ class StreamDeduplicator {
       if (fields.includes('languages')) {
         if (probed) {
           winner.parsedFile.languages = probed.languages ?? [];
-          winner.parsedFile.audioTracks = probed.audioTracks;
+          const { audioTracks, audioTags } = probed;
+          if (audioTracks) {
+            winner.parsedFile.audioTracks = audioTracks;
+            winner.parsedFile.audioTags =
+              audioTracks.length && audioTags.length
+                ? audioTags
+                : [
+                    ...new Set(
+                      audioTracks.flatMap((track) => {
+                        if (track.tags?.length) return track.tags;
+                        if (track.tag) return [track.tag];
+                        return normaliseAudioTags(
+                          track.codec,
+                          undefined,
+                          track.title
+                        );
+                      })
+                    ),
+                  ];
+          }
         } else {
           const languages = arrayMerge(
             [],

@@ -140,6 +140,45 @@ describe('mergeLanguagesAndSubtitles', () => {
     assert.deepEqual(winner.parsedFile?.audioTracks, audioTracks);
   });
 
+  it('derives missing audio tags from the selected probe tracks', () => {
+    const winner = makeStream('addon', ['Spanish'], []);
+    const probe = makeStream('probe', ['Spanish'], []);
+    probe.parsedFile!.audioTracks = [{ codec: 'aac' }, { codec: 'aac' }];
+
+    merge(winner, [probe]);
+
+    assert.deepEqual(winner.parsedFile?.audioTags, ['AAC']);
+    assert.deepEqual(
+      winner.parsedFile?.audioTracks,
+      probe.parsedFile?.audioTracks
+    );
+  });
+
+  it('keeps available audio metadata when the selected probe only has subtitles', () => {
+    const winner = makeStream('addon', ['Spanish'], []);
+    const probe = makeStream('probe', [], ['Spanish']);
+    winner.parsedFile!.audioTags = ['AAC'];
+    winner.parsedFile!.audioTracks = [{ codec: 'aac' }];
+    probe.parsedFile!.subtitleTracks = [{ lang: 'Spanish' }];
+
+    merge(winner, [probe]);
+
+    assert.deepEqual(winner.parsedFile?.audioTags, ['AAC']);
+    assert.deepEqual(winner.parsedFile?.audioTracks, [{ codec: 'aac' }]);
+  });
+
+  it('clears guessed audio tags when the selected probe confirms no audio', () => {
+    const winner = makeStream('addon', ['Spanish'], []);
+    const probe = makeStream('probe', [], []);
+    winner.parsedFile!.audioTags = ['AAC'];
+    probe.parsedFile!.audioTracks = [];
+
+    merge(winner, [probe]);
+
+    assert.deepEqual(winner.parsedFile?.audioTags, []);
+    assert.deepEqual(winner.parsedFile?.audioTracks, []);
+  });
+
   it('falls back to merging everything when nobody has any tier', () => {
     const winner = makeStream(undefined, [], []);
     const other1 = makeStream(undefined, ['English'], []);
@@ -148,6 +187,7 @@ describe('mergeLanguagesAndSubtitles', () => {
     assert.deepEqual(winner.parsedFile?.languages, ['English', 'French']);
     assert.deepEqual(winner.parsedFile?.subtitles, ['French']);
     assert.equal(winner.parsedFile?.mediaInfoQuality, undefined);
+    assert.deepEqual(winner.parsedFile?.audioTags, []);
   });
 
   it('any real tier beats a source with no tier at all', () => {

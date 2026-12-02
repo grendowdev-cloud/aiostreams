@@ -32,6 +32,7 @@ export interface PrecomputeSubTimings {
 class StreamPrecomputer {
   private userData: UserData;
   private accumulatedTimings: PrecomputeSubTimings;
+  private readonly audioTagsAtPrecompute = new WeakMap<ParsedStream, string>();
 
   constructor(userData: UserData) {
     this.userData = userData;
@@ -58,6 +59,17 @@ class StreamPrecomputer {
       preferredSELMs: 0,
       totalMs: 0,
     };
+  }
+
+  /** Audio tags can change after the fetcher scores each addon group. */
+  public hasChangedAudioTags(streams: ParsedStream[]): boolean {
+    return streams.some((stream) => {
+      const previous = this.audioTagsAtPrecompute.get(stream);
+      return (
+        previous !== undefined &&
+        previous !== (stream.parsedFile?.audioTags.join('\0') ?? '')
+      );
+    });
   }
 
   /**
@@ -120,6 +132,17 @@ class StreamPrecomputer {
       streams,
       context
     );
+    if (
+      this.userData.rankedStreamExpressions?.length ||
+      this.userData.preferredStreamExpressions?.length
+    ) {
+      for (const stream of streams) {
+        this.audioTagsAtPrecompute.set(
+          stream,
+          stream.parsedFile?.audioTags.join('\0') ?? ''
+        );
+      }
+    }
     const totalMs = Date.now() - start;
     logger.debug(
       {

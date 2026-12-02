@@ -354,14 +354,16 @@ export async function processStreams(
   processedStreams = await ctx.deduplicator.deduplicate(processedStreams);
   deduplicationMs = Date.now() - dedupStart;
 
-  if (isMeta || resolvedResults.hasNewStreams) {
-    const skipPerStreamIds =
-      !isMeta && resolvedResults.hasNewStreams ? preServiceWrapIds : undefined;
+  if (
+    isMeta ||
+    resolvedResults.hasNewStreams ||
+    ctx.precomputer.hasChangedAudioTags(processedStreams)
+  ) {
     const precomputeStart = Date.now();
     precomputeSubTimings = await ctx.precomputer.precomputePreferred(
       processedStreams,
       context,
-      skipPerStreamIds
+      isMeta ? undefined : preServiceWrapIds
     );
     precomputeMs = Date.now() - precomputeStart;
   }
