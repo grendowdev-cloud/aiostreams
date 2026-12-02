@@ -165,6 +165,7 @@ const fileId = (row: StoredFile) =>
 interface Found {
   record: MediaInfoRecord;
   origin: string;
+  file?: string;
 }
 
 /**
@@ -214,7 +215,9 @@ async function findRecords(
     if (!pick) return undefined;
     if ('file' in pick) {
       const record = infoOf(pick.file);
-      return record && { record, origin: pick.file.origin };
+      return (
+        record && { record, origin: pick.file.origin, file: pick.file.file }
+      );
     }
     const siblings = pick.siblings.map(infoOf);
     const first = siblings[0];
@@ -288,7 +291,7 @@ export async function resolveStoredMediaInfo(
     for (const [index, [stream]] of eligible.entries()) {
       const hit = found[index];
       if (!hit) continue;
-      applyMediaInfo(stream, hit.record);
+      applyMediaInfo(stream, hit.record, hit.file);
       filledFrom.push(hit.origin);
     }
     noteLookup(eligible.length, filledFrom);

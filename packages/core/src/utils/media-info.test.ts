@@ -103,6 +103,50 @@ describe('parseMediaInfo', () => {
     assert.deepEqual(result?.subtitles, ['Latino', 'Spanish']);
   });
 
+  it('uses the probed filename to qualify the sole generic Spanish audio track', () => {
+    const result = parseMediaInfo(
+      {
+        video: { codec: 'h264' },
+        audio: [{ index: 1, codec: 'aac', lang: 'spa', ch: 2 }],
+        subtitle: [{ lang: 'spa' }],
+      },
+      'Catching Fire (2013) [1080P][Castellano].mp4'
+    );
+    assert.deepEqual(result?.languages, ['Spanish']);
+    assert.equal(result?.audioTracks?.[0]?.lang, 'Spanish');
+    assert.deepEqual(result?.audioTags, ['AAC']);
+    assert.deepEqual(result?.subtitles, ['Spanish (Unknown)']);
+  });
+
+  it('leaves track regions alone when the filename cannot disambiguate them', () => {
+    const castilian = 'Example [Castellano].mkv';
+    const cases = [
+      {
+        file: '[Castellano]/Example.mkv',
+        tags: ['spa'],
+        expected: ['Spanish (Unknown)'],
+      },
+      {
+        file: 'Example [Castellano Latino].mkv',
+        tags: ['spa'],
+        expected: ['Spanish (Unknown)'],
+      },
+      { file: castilian, tags: ['es-419'], expected: ['Latino'] },
+      {
+        file: castilian,
+        tags: ['es-ES', 'spa'],
+        expected: ['Spanish', 'Spanish (Unknown)'],
+      },
+    ];
+    for (const { file, tags, expected } of cases) {
+      const result = parseMediaInfo(
+        { audio: tags.map((lang) => ({ lang })) },
+        file
+      );
+      assert.deepEqual(result?.languages, expected, file);
+    }
+  });
+
   it('confirms the 10bit tag from bit depth alone, even without hdr info', () => {
     const result = parseMediaInfo({ video: { codec: 'hevc', bit_depth: 10 } });
     assert.deepEqual(result?.visualTags, ['10bit']);

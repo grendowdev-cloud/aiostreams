@@ -31,11 +31,12 @@ export function layerMediaInfo(
 
 export function applyMediaInfo(
   stream: Pick<ParsedStream, 'parsedFile' | 'duration' | 'bitrate'>,
-  record: MediaInfoRecord
+  record: MediaInfoRecord,
+  file?: string
 ): void {
   stream.parsedFile = layerMediaInfo(
     stream.parsedFile,
-    parseMediaInfo(toWireMediaInfo(record))
+    parseMediaInfo(toWireMediaInfo(record), file)
   );
   if (record.duration && !stream.duration) {
     stream.duration = Math.round(record.duration * 1000);

@@ -456,7 +456,8 @@ export function normaliseParsedMediaInfo(
 }
 
 export function parseMediaInfo(
-  mediaInfo: unknown
+  mediaInfo: unknown,
+  file?: string
 ): ParsedMediaInfo | undefined {
   const info = asMediaInfo(mediaInfo);
   if (!info) return undefined;
@@ -464,9 +465,6 @@ export function parseMediaInfo(
   const audioTracks = Array.isArray(info.audio) ? info.audio : [];
   const subtitleTracks = Array.isArray(info.subtitle) ? info.subtitle : [];
 
-  const languages = normaliseLanguageList(
-    audioTracks.map((track) => resolveTrackLang(track.lang, track.title))
-  );
   const subtitles = normaliseLanguageList(
     subtitleTracks.map((track) => resolveTrackLang(track.lang, track.title))
   );
@@ -499,6 +497,32 @@ export function parseMediaInfo(
     hearingImpaired: track.hearing_impaired === true,
     visualImpaired: track.visual_impaired === true,
   }));
+
+  // A file name can qualify one generic Spanish track, but cannot distinguish
+  // multiple Spanish tracks or override a region declared on a track.
+  const filename = file?.split(/[/\\]/).pop();
+  if (
+    filename &&
+    CASTILIAN_PATTERN.test(filename) &&
+    !LATINO_PATTERN.test(filename)
+  ) {
+    const spanishTracks = audioTrackList.filter(
+      ({ lang }) =>
+        lang === UNKNOWN_SPANISH || lang === 'Spanish' || lang === 'Latino'
+    );
+    const [track] = spanishTracks;
+    if (
+      spanishTracks.length === 1 &&
+      track?.lang === UNKNOWN_SPANISH &&
+      !LATINO_PATTERN.test(track.title ?? '')
+    ) {
+      track.lang = 'Spanish';
+    }
+  }
+  const languages = normaliseLanguageList(
+    audioTrackList.map(({ lang }) => lang)
+  );
+
   const subtitleTrackList = subtitleTracks.map((track) => ({
     index: asStreamIndex(track.index),
     lang: resolveTrackLang(track.lang, track.title),
