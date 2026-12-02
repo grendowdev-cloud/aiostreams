@@ -12,3 +12,5 @@ python3 scripts/custom/aiostreams-debug.py compare tt0903747 --season 1 --episod
 ```
 
 El informe se guarda en `scripts/custom/reports/`. Usa `--overwrite` para repetir una comparación y sustituir el informe anterior.
+
+Para investigar resultados ausentes, entra en **Miscellaneous → Display** en modo avanzado, activa **Statistic Streams** y selecciona `addon` y `filter`. El informe guarda los resúmenes bajo `instances.<instancia>.statistics`. Usa esos resúmenes para comparar cuántos resultados devolvió cada addon y cuántos descartaron los filtros.

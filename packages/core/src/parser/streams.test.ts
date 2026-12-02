@@ -27,6 +27,7 @@ describe('Spanish language preferences', () => {
 
     for (const [filename, expected] of [
       ['Example.2024.1080p.Castellano.mp4', 'Spanish'],
+      ['Example.2024.1080p.Latino.mp4', 'Latino'],
       ['Example.2024.1080p.mp4', 'Spanish (Unknown)'],
     ]) {
       const parsed = meteor.parse({

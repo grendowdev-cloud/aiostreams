@@ -630,19 +630,16 @@ class StreamDeduplicator {
           : undefined;
       if (fields.includes('languages')) {
         if (probed) {
-          winner.parsedFile.languages = reconcileSpanishAudioLanguages(
-            probed.languages ?? [],
-            probed.audioTracks
-          );
+          winner.parsedFile.languages = probed.languages ?? [];
           winner.parsedFile.audioTracks = probed.audioTracks;
         } else {
           const languages = arrayMerge(
             [],
             pool.flatMap((s) => s.parsedFile?.languages ?? [])
           );
-          const audioTracks = pool.find(
-            (s) => s.parsedFile?.audioTracks?.length
-          )?.parsedFile?.audioTracks;
+          const audioTracks = pool.flatMap(
+            (s) => s.parsedFile?.audioTracks ?? []
+          );
           winner.parsedFile.languages = reconcileSpanishAudioLanguages(
             languages,
             audioTracks

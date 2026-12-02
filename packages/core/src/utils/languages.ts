@@ -172,7 +172,7 @@ export const LATINO_PATTERN = new RegExp(
 
 export const UNKNOWN_SPANISH = 'Spanish (Unknown)';
 
-/** Regional labels supersede generic hints unless the audio tracks distinguish them. */
+/** Reconcile audio language hints using any known track languages. */
 export function reconcileSpanishAudioLanguages(
   languages: string[],
   audioTracks?: ReadonlyArray<{ lang?: string }>

@@ -24,13 +24,14 @@ JSON_FIELDS = {'filename': 'file', 'fileName': 'file', 'infoHash': 'hash', 'hash
                'resolution': 'resolution', 'quality': 'quality', 'videoCodec': 'video_codec',
                'encode': 'encode', 'audioCodecs': 'audio_codecs', 'audioChannels': 'audio_channels',
                'audioTags': 'audio_tags', 'visualTags': 'visual_tags', 'subtitles': 'subtitles',
-               'addon': 'addon', 'indexer': 'indexer', 'regexScore': 'regex_score',
-               'streamExpressionScore': 'score', 'fileIdx': 'file_index',
+               'indexer': 'indexer', 'regexScore': 'regex_score',
+               'streamExpressionScore': 'score', 'seScore': 'score', 'fileIdx': 'file_index',
                'score': 'score', 'size': 'size', 'bitrate': 'bitrate'}
 TRACK_FIELDS = {'language', 'lang', 'codec', 'codecName', 'codec_name', 'profile', 'channels', 'channelLayout',
                 'channel_layout', 'title', 'name', 'forced', 'default', 'format', 'formats', 'audioTags',
                 'tag', 'tags', 'index', 'commentary', 'dub', 'original', 'hearingImpaired', 'visualImpaired'}
 URL_RE = re.compile(r'(?i)\b(?:https?://|stremio://|magnet:)[^\s<>"\']+')
+INVALID_EXPRESSION_RE = re.compile(r'\{invalid_expression\([^{}]+\)\}')
 HASH_RE = re.compile(r'(?i)^[0-9a-f]{40}$|^[0-9a-f]{64}$|^[a-z2-7]{32}$')
 VIDEO_EXTENSIONS = {'.avi', '.m2ts', '.m4v', '.mkv', '.mov', '.mp4', '.mpeg', '.mpg', '.ts', '.webm', '.wmv'}
 
@@ -144,9 +145,6 @@ def extract(stream, index, tokens):
         collect_fields(out, data)
         collect_fields(out, data.get('parsedFile'))
         collect_fields(out, data.get('torrent'))
-        service = data.get('service')
-        if isinstance(service, dict) and isinstance(service.get('id'), str):
-            out['service_id'] = service['id']
 
     url = stream.get('url')
     if isinstance(url, str):
@@ -197,7 +195,7 @@ def extract(stream, index, tokens):
         if isinstance(value, (str, int, float)):
             out.setdefault(field, value)
     for field, value in display.items():
-        if value:
+        if value and not (isinstance(value, str) and INVALID_EXPRESSION_RE.fullmatch(value)):
             out.setdefault(field, value)
     h = out.get('hash')
     if not isinstance(h, str) or not HASH_RE.fullmatch(h.strip()):
@@ -220,6 +218,17 @@ def collect_fields(out, candidate):
         value = candidate.get(key)
         if value is not None and value != '':
             out.setdefault(field, safe_value(value))
+    addon = candidate.get('addon')
+    if isinstance(addon, dict):
+        addon = addon.get('name')
+    if isinstance(addon, str) and addon:
+        out.setdefault('addon', addon)
+    service = candidate.get('service')
+    if isinstance(service, dict):
+        if isinstance(service.get('id'), str) and service['id']:
+            out.setdefault('service_id', service['id'])
+        if isinstance(service.get('cached'), bool):
+            out.setdefault('cached', service['cached'])
 
 
 def fetch(endpoint, resource, timeout, tokens):
@@ -236,6 +245,7 @@ def fetch(endpoint, resource, timeout, tokens):
             return {'error': 'Respuesta sin lista streams', 'streams': []}
         results = []
         errors = []
+        statistics = []
         structured = 0
         for index, stream in enumerate(streams):
             if not isinstance(stream, dict):
@@ -243,6 +253,11 @@ def fetch(endpoint, resource, timeout, tokens):
             data = stream.get('streamData')
             if isinstance(data, dict):
                 if data.get('type') == 'statistic':
+                    statistics.append(sanitize({
+                        field: stream[field]
+                        for field in ('name', 'description')
+                        if isinstance(stream.get(field), str)
+                    }, tokens))
                     continue
                 if data.get('type') == 'error':
                     message = stream.get('description')
@@ -252,7 +267,8 @@ def fetch(endpoint, resource, timeout, tokens):
                 if isinstance(data.get('parsedFile'), dict):
                     structured += 1
             results.append(extract(stream, index, tokens))
-        result = {'streams': results, 'with_parsed_file': structured, 'errors': errors}
+        result = {'streams': results, 'with_parsed_file': structured,
+                  'errors': errors, 'statistics': statistics}
         if errors and not results:
             result['error'] = errors[0]
         return result
@@ -358,7 +374,8 @@ def run(args):
         if 'error' in r:
             print(f"{n}: {r['error']}")
         else:
-            print(f"{n}: {len(r['streams'])} streams, {r['with_parsed_file']} con metadatos estructurados, {len(r['errors'])} errores")
+            print(f"{n}: {len(r['streams'])} streams, {r['with_parsed_file']} con metadatos estructurados, "
+                  f"{len(r['statistics'])} estadísticas, {len(r['errors'])} errores")
     if comparison is not None:
         print(f"Coincidentes: {len(comparison['matched'])} | Solo SELection: {len(comparison['only_selection'])} | Solo Grendow: {len(comparison['only_grendow'])}")
         for pair in comparison['matched']:

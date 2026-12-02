@@ -198,7 +198,10 @@ class StreamParser {
     parsedStream.message = this.getMessage(stream, parsedStream);
 
     parsedStream.parsedFile = this.getParsedFile(stream, parsedStream);
-    if (parsedStream.parsedFile) {
+    if (
+      parsedStream.parsedFile &&
+      parsedStream.parsedFile.mediaInfoQuality !== 'probe'
+    ) {
       const { languages, audioTracks } = parsedStream.parsedFile;
       parsedStream.parsedFile.languages = reconcileSpanishAudioLanguages(
         languages,
