@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import '../index.js';
 import { UserDataSchema, type Addon } from '../db/schemas.js';
 import { MeteorPreset } from '../presets/meteor.js';
-import { LANGUAGES, matchesLanguage } from '../utils/index.js';
+import { LANGUAGES, normaliseReportedLanguage } from '../utils/index.js';
 import StreamParser from './streams.js';
 
 const parser = Object.create(StreamParser.prototype) as {
@@ -45,9 +45,10 @@ describe('Spanish language preferences', () => {
     assert.deepEqual(
       UserDataSchema.shape.requiredLanguages.parse([
         'Spanish',
+        'Latino',
         'Spanish (Unknown)',
       ]),
-      ['Spanish', 'Spanish (Unknown)']
+      ['Spanish', 'Latino', 'Spanish (Unknown)']
     );
     assert.deepEqual(
       UserDataSchema.shape.preferredLanguages.parse(['Castilian', 'Latino']),
@@ -55,11 +56,21 @@ describe('Spanish language preferences', () => {
     );
   });
 
-  it('keeps ambiguous tracks out of both regional filters', () => {
-    assert.equal(matchesLanguage('Spanish', 'Spanish (Unknown)'), false);
-    assert.equal(matchesLanguage('Latino', 'Spanish (Unknown)'), false);
-    assert.equal(matchesLanguage('Spanish (Unknown)', 'Spanish (Unknown)'), true);
-    assert.equal(matchesLanguage('Spanish (Unknown)', 'Unknown'), false);
-    assert.equal(matchesLanguage('Unknown', 'Spanish (Unknown)'), true);
+  it('classifies regional labels reported without a language code', () => {
+    assert.equal(normaliseReportedLanguage('European Spanish'), 'Spanish');
+    assert.equal(normaliseReportedLanguage('Spanish [Spain]'), 'Spanish');
+    assert.equal(
+      normaliseReportedLanguage('Spanish [Latinoamericano]'),
+      'Latino'
+    );
+    assert.equal(
+      normaliseReportedLanguage('English [Latinoamericano]'),
+      'English'
+    );
+    assert.equal(normaliseReportedLanguage('Spanish'), 'Spanish (Unknown)');
+    assert.equal(
+      normaliseReportedLanguage('Spanish (SDH)'),
+      'Spanish (Unknown)'
+    );
   });
 });

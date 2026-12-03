@@ -30,8 +30,7 @@ import { formatBitrate, formatBytes } from '../formatters/utils.js';
 import {
   iso6391ToLanguage,
   languageToCode,
-  matchesLanguage,
-  UNKNOWN_SPANISH,
+  normaliseReportedLanguage,
 } from '../utils/languages.js';
 import { ReleaseDate } from '../metadata/tmdb.js';
 import { StreamContext, ExtendedMetadata } from './context.js';
@@ -842,13 +841,11 @@ class StreamFilterer {
       ) {
         return;
       }
-      const inferredLanguage =
-        lang === 'es' ? UNKNOWN_SPANISH : iso6391ToLanguage(lang);
+      const inferredLanguage = normaliseReportedLanguage(lang);
       if (
         inferredLanguage &&
         !stream.parsedFile.languages.includes(inferredLanguage) &&
-        (inferredLanguage === UNKNOWN_SPANISH ||
-          LANGUAGES.includes(inferredLanguage as any))
+        LANGUAGES.includes(inferredLanguage as any)
       ) {
         stream.parsedFile.languages.push(inferredLanguage);
         logger.debug(
@@ -884,10 +881,7 @@ class StreamFilterer {
       const covered =
         specificLanguages.length === 0 ||
         specificLanguages.some((language) => {
-          const code =
-            language === UNKNOWN_SPANISH
-              ? 'es'
-              : languageToCode(language)?.toLowerCase();
+          const code = languageToCode(language)?.toLowerCase();
           return code && expected.some((t) => t.language === code);
         });
       if (!covered) {
@@ -1698,15 +1692,11 @@ class StreamFilterer {
       if (
         !skipLanguageFiltering &&
         this.userData.includedLanguages?.some((lang) =>
-          (file?.languages.length ? file.languages : ['Unknown']).some(
-            (actual) => matchesLanguage(lang, actual)
-          )
+          (file?.languages.length ? file.languages : ['Unknown']).includes(lang)
         )
       ) {
         const lang = this.userData.includedLanguages.find((lang) =>
-          (file?.languages.length ? file.languages : ['Unknown']).some(
-            (actual) => matchesLanguage(lang, actual)
-          )
+          (file?.languages.length ? file.languages : ['Unknown']).includes(lang)
         );
         this.incrementIncludedReason('language', lang!);
         return true;
@@ -1715,14 +1705,14 @@ class StreamFilterer {
       if (
         !skipSubtitleFiltering &&
         this.userData.includedSubtitles?.some((lang) =>
-          (file?.subtitles?.length ? file.subtitles : ['Unknown']).some(
-            (actual) => matchesLanguage(lang, actual)
+          (file?.subtitles?.length ? file.subtitles : ['Unknown']).includes(
+            lang
           )
         )
       ) {
         const lang = this.userData.includedSubtitles.find((lang) =>
-          (file?.subtitles?.length ? file.subtitles : ['Unknown']).some(
-            (actual) => matchesLanguage(lang, actual)
+          (file?.subtitles?.length ? file.subtitles : ['Unknown']).includes(
+            lang
           )
         );
         this.incrementIncludedReason('subtitle', lang!);
@@ -2040,9 +2030,7 @@ class StreamFilterer {
         !skipLanguageFiltering &&
         this.userData.excludedLanguages?.length &&
         (file?.languages.length ? file.languages : ['Unknown']).every((lang) =>
-          this.userData.excludedLanguages!.some((excluded) =>
-            matchesLanguage(excluded, lang)
-          )
+          this.userData.excludedLanguages!.includes(lang as any)
         )
       ) {
         this.incrementRemovalReason(
@@ -2057,9 +2045,7 @@ class StreamFilterer {
         this.userData.requiredLanguages &&
         this.userData.requiredLanguages.length > 0 &&
         !this.userData.requiredLanguages.some((lang) =>
-          (file?.languages.length ? file.languages : ['Unknown']).some(
-            (actual) => matchesLanguage(lang, actual)
-          )
+          (file?.languages.length ? file.languages : ['Unknown']).includes(lang)
         )
       ) {
         this.incrementRemovalReason(
@@ -2074,9 +2060,7 @@ class StreamFilterer {
         !skipSubtitleFiltering &&
         this.userData.excludedSubtitles?.length &&
         (file?.subtitles?.length ? file.subtitles : ['Unknown']).every((sub) =>
-          this.userData.excludedSubtitles!.some((excluded) =>
-            matchesLanguage(excluded, sub)
-          )
+          this.userData.excludedSubtitles!.includes(sub as any)
         )
       ) {
         this.incrementRemovalReason(
@@ -2091,9 +2075,7 @@ class StreamFilterer {
         this.userData.requiredSubtitles &&
         this.userData.requiredSubtitles.length > 0 &&
         !this.userData.requiredSubtitles.some((sub) =>
-          (file?.subtitles?.length ? file.subtitles : ['Unknown']).some(
-            (actual) => matchesLanguage(sub, actual)
-          )
+          (file?.subtitles?.length ? file.subtitles : ['Unknown']).includes(sub)
         )
       ) {
         this.incrementRemovalReason(

@@ -30,9 +30,10 @@ a latest tras publicar su imagen. En Coolify, usa el tag versionado para poder v
 
 ## Audio y subtítulos en español
 
-En filtros y ordenación, Spanish corresponde a España y Latino a Latinoamérica.
-Una pista con español sin región aparece como Spanish (Unknown) y puede coincidir con
-el filtro general Unknown. Las configuraciones con Castilian se leen como Spanish.
+Spanish corresponde a España, Latino a Latinoamérica y Spanish (Unknown) al
+español cuya región no se puede identificar. Required Languages permite elegir
+las tres etiquetas y compara cada una por separado. Las configuraciones con
+Castilian se leen como Spanish.
 
 ## Resultados en Nuvio
 

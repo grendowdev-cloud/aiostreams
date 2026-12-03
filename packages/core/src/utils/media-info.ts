@@ -111,9 +111,14 @@ function resolveTrackLang(lang: unknown, title: unknown): string | undefined {
   if (typeof title !== 'string') return language;
 
   if (language === UNKNOWN_SPANISH || raw === '' || raw === 'und') {
-    const spanish = CASTILIAN_PATTERN.test(title);
-    const latino = LATINO_PATTERN.test(title);
-    if (spanish !== latino) return spanish ? 'Spanish' : 'Latino';
+    const titledLanguage = normaliseReportedLanguage(title);
+    if (
+      titledLanguage === 'Spanish' ||
+      titledLanguage === 'Latino' ||
+      titledLanguage === UNKNOWN_SPANISH
+    ) {
+      return titledLanguage;
+    }
   }
 
   if (raw === 'por' && /brazilian/i.test(title)) return 'Portuguese (Brazil)';

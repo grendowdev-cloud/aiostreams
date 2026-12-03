@@ -121,7 +121,7 @@ const REGION_ALIASES: Record<string, string> = {
   la: '419',
 };
 
-const QUALIFIER_PATTERN = /^(.*\S)\s*\(([^()]+)\)$/;
+const QUALIFIER_PATTERN = /^(.*\S)\s*(?:\(([^()]+)\)|\[([^\[\]]+)\])$/;
 const MAX_INPUT_LENGTH = 64;
 
 const NORMALISED_LANGUAGE_CACHE = new Map<string, string | undefined>();
@@ -162,7 +162,7 @@ function findEntryByCode(
 }
 
 export const CASTILIAN_PATTERN =
-  /(?<![a-z0-9])(?:castellano|castilian|espa[ñn]ol[ ._-]+de[ ._-]+espa[ñn]a|spanish[ ._-]*[(]?spain|(?:es|spa)[-_]es)(?![a-z0-9])/i;
+  /(?<![a-z0-9])(?:castellano|castilian|european[ ._-]+spanish|espa[ñn]ol[ ._-]+de[ ._-]+espa[ñn]a|spanish[ ._-]*[[(]?spain|(?:es|spa)[-_]es)(?![a-z0-9])/i;
 const LATIN_AMERICAN_REGIONS = new Set(
   '419 ar bo br bz cl co cr cu do ec gt hn mx ni pa pe pr py sv uy ve'.split(
     ' '
@@ -170,7 +170,7 @@ const LATIN_AMERICAN_REGIONS = new Set(
 );
 
 export const LATINO_PATTERN = new RegExp(
-  '(?<![a-z0-9])(?:latino|latam|latin[ ._-]*american[oa]?|(?:es|spa)[-_](?:' +
+  '(?<![a-z0-9])(?:latino|latam|latino?[ ._-]*am[eé]rica(?:n[oa]?)?|(?:es|spa)[-_](?:' +
     [...LATIN_AMERICAN_REGIONS].join('|') +
     '))(?![a-z0-9])',
   'i'
@@ -205,6 +205,16 @@ export function isUnqualifiedSpanish(value: string): boolean {
   );
 }
 
+/** Read an explicit Spanish region in a language label or track title. */
+function spanishLanguageFromText(value: string): string | undefined {
+  const castilian = CASTILIAN_PATTERN.test(value);
+  const latino = LATINO_PATTERN.test(value);
+  if (castilian && latino) return UNKNOWN_SPANISH;
+  if (castilian) return 'Spanish';
+  if (latino) return 'Latino';
+  return isUnqualifiedSpanish(value) ? UNKNOWN_SPANISH : undefined;
+}
+
 function regionalSpanish(
   code: string
 ): 'Spanish' | 'Latino' | typeof UNKNOWN_SPANISH | undefined {
@@ -213,14 +223,6 @@ function regionalSpanish(
   if (region === 'es') return 'Spanish';
   if (region)
     return LATIN_AMERICAN_REGIONS.has(region) ? 'Latino' : UNKNOWN_SPANISH;
-}
-
-/** The existing Unknown filter also covers Spanish with no confirmed region. */
-export function matchesLanguage(preference: string, actual: string): boolean {
-  return (
-    preference === actual ||
-    (preference === 'Unknown' && actual === UNKNOWN_SPANISH)
-  );
 }
 
 // Public utilities
@@ -290,13 +292,9 @@ function computeNormalisedLanguage(value: string): string | undefined {
   while (raw) {
     const regional = regionalSpanish(raw);
     if (regional) return regional;
-    if (/^(?:castellano|castilian|spanish \(spain\))$/i.test(raw))
-      return 'Spanish';
-    if (raw.toLowerCase() !== 'spanish' && isUnqualifiedSpanish(raw)) {
-      return UNKNOWN_SPANISH;
-    }
     const byName = LANGUAGE_BY_NAME.get(raw.toLowerCase());
     if (byName) return byName;
+    if (isUnqualifiedSpanish(raw)) return UNKNOWN_SPANISH;
 
     const byFullName = toSupportedLanguage(
       ENTRY_BY_NAME.get(raw.toLowerCase())
@@ -307,10 +305,10 @@ function computeNormalisedLanguage(value: string): string | undefined {
     if (byCode) return byCode;
 
     const qualified = QUALIFIER_PATTERN.exec(raw);
-    if (!qualified) return undefined;
+    if (!qualified) return spanishLanguageFromText(raw);
 
     const base = qualified[1].trim();
-    const qualifier = qualified[2].trim();
+    const qualifier = (qualified[2] ?? qualified[3]).trim();
     const baseCode =
       ENTRY_BY_NAME.get(base.toLowerCase())?.iso_639_1 ??
       findEntryByCode(base)?.iso_639_1;
@@ -323,6 +321,10 @@ function computeNormalisedLanguage(value: string): string | undefined {
         findEntryByCode(`${baseCode}-${region}`)
       );
       if (byRegion) return byRegion;
+    }
+
+    if (baseCode === 'es') {
+      return spanishLanguageFromText(raw) ?? UNKNOWN_SPANISH;
     }
 
     raw = base;

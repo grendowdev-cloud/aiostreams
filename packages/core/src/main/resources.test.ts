@@ -40,6 +40,47 @@ function makeStream(
   } as ParsedStream;
 }
 
+describe('required audio languages', () => {
+  it('matches each selected label exactly and accepts all streams with no selection', async () => {
+    const context = {
+      type: 'movie',
+      getMetadata: async () => undefined,
+      getReleaseDates: async () => undefined,
+      getEpisodeAirDate: async () => undefined,
+      getEpisodeRuntime: async () => undefined,
+      getPermittedPatterns: async () => ({
+        unrestricted: true,
+        permitted: new Set<string>(),
+      }),
+      toExpressionContext: () => ({}),
+    } as StreamContext;
+    const languages = [
+      'Spanish',
+      'Latino',
+      'Spanish (Unknown)',
+      'Unknown',
+    ] as const;
+    const streams = languages.map((language) =>
+      makeStream(language, {
+        languages: language === 'Unknown' ? [] : [language],
+      })
+    );
+
+    for (const language of languages) {
+      const filterer = new StreamFilterer({
+        requiredLanguages: [language],
+      } as UserData);
+      assert.deepEqual(
+        (await filterer.filter(streams, context)).map((stream) => stream.id),
+        [language]
+      );
+    }
+
+    const filterer = new StreamFilterer({} as UserData);
+    assert.deepEqual(await filterer.filter(streams, context), streams);
+  });
+});
+
 describe('stream audio scoring after deduplication', () => {
   for (const mergeBeforeScoring of [true, false]) {
     const timing = mergeBeforeScoring ? 'before' : 'after';

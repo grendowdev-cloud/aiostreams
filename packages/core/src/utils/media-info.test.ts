@@ -103,6 +103,25 @@ describe('parseMediaInfo', () => {
     assert.deepEqual(result?.subtitles, ['Latino', 'Spanish']);
   });
 
+  it('classifies the Spanish track titles reported for From S03E02', () => {
+    const result = parseMediaInfo({
+      audio: [
+        { lang: 'spa', title: 'European Spanish' },
+        { lang: 'spa', title: 'Spanish [Latinoamericano]' },
+        { lang: 'spa', title: 'Spanish' },
+        { lang: 'und', title: 'Spanish' },
+        { lang: 'eng', title: 'Spanish [Latinoamericano]' },
+      ],
+      subtitle: [{ lang: 'spa', title: 'Spanish [Latinoamericano] (SDH)' }],
+    });
+
+    assert.deepEqual(
+      result?.audioTracks?.map(({ lang }) => lang),
+      ['Spanish', 'Latino', 'Spanish (Unknown)', 'Spanish (Unknown)', 'English']
+    );
+    assert.deepEqual(result?.subtitles, ['Latino']);
+  });
+
   it('uses the probed filename to qualify the sole generic Spanish audio track', () => {
     const result = parseMediaInfo(
       {
