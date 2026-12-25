@@ -129,9 +129,11 @@ describe('parseMediaInfo', () => {
         audio: [{ index: 1, codec: 'aac', lang: 'spa', ch: 2 }],
         subtitle: [{ lang: 'spa' }],
       },
+      'local',
       'Catching Fire (2013) [1080P][Castellano].mp4'
     );
     assert.deepEqual(result?.languages, ['Spanish']);
+    assert.equal(result?.mediaInfoSource, 'local');
     assert.equal(result?.audioTracks?.[0]?.lang, 'Spanish');
     assert.deepEqual(result?.audioTags, ['AAC']);
     assert.deepEqual(result?.subtitles, ['Spanish (Unknown)']);
@@ -160,6 +162,7 @@ describe('parseMediaInfo', () => {
     for (const { file, tags, expected } of cases) {
       const result = parseMediaInfo(
         { audio: tags.map((lang) => ({ lang })) },
+        'local',
         file
       );
       assert.deepEqual(result?.languages, expected, file);
@@ -169,6 +172,19 @@ describe('parseMediaInfo', () => {
   it('confirms the 10bit tag from bit depth alone, even without hdr info', () => {
     const result = parseMediaInfo({ video: { codec: 'hevc', bit_depth: 10 } });
     assert.deepEqual(result?.visualTags, ['10bit']);
+  });
+
+  it('keeps the bitrate and sample rate a probe measured for each audio track', () => {
+    const result = parseMediaInfo({
+      audio: [
+        { codec: 'truehd', ch: 8, br: 4_500_000, sample_rate: 48_000 },
+        { codec: 'aac', ch: 2, br: 0 },
+      ],
+    });
+    assert.equal(result?.audioTracks?.[0].bitrate, 4_500_000);
+    assert.equal(result?.audioTracks?.[0].sampleRate, 48_000);
+    assert.equal(result?.audioTracks?.[1].bitrate, undefined);
+    assert.equal(result?.audioTracks?.[1].sampleRate, undefined);
   });
 });
 

@@ -48,7 +48,6 @@ jobs:
 
       - name: Test release
         run: |
-          pnpm -F @aiostreams/crypto build
           pnpm -F @aiostreams/core test
           pnpm -F @aiostreams/server test src/utils/upstream-release.test.ts
 

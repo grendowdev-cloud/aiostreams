@@ -11,6 +11,7 @@ The web app's **Theme** settings, under **Settings → Theme**, change its look 
 - **Accent** colours buttons, progress bars and highlights.
 - **Background** colours pages and panels, which take their shades from it. Dark colours read best.
 - **Custom CSS** goes on top of the theme, for anything the colours don't cover.
+- **CSS from the community or an address** adds styles shared on the [community site](https://community.aiostreams.org/browse?kind=css), or any CSS file by its address, under your own CSS. Updates wait until you apply them.
 
 ## Adding custom CSS
 
@@ -114,7 +115,7 @@ A catalog's row is named `view:` and then its id. To find the id, open the catal
 }
 ```
 
-To hide the featured banner, set **Featured on home** to **Nothing** under **Settings → Interface** instead.
+To hide the featured banner, set **Featured on home** to **Nothing** under **Settings → Browsing** instead.
 
 ### Hide what a catalog holds
 
@@ -143,7 +144,7 @@ A catalog's row on the home page says what it holds, such as **Shows** or **Movi
 
 ### Hide spoilers
 
-This needs no CSS: turn on **Blur episodes you haven't started** under **Settings → Interface → Spoilers**. It covers title pages, the player's episode list and the continue watching, next up and upcoming rows.
+This needs no CSS: turn on **Blur episodes you haven't started** under **Settings → Browsing → Episodes**. It covers title pages, the player's episode list and the continue watching, next up and upcoming rows.
 
 ### Hide buttons on title pages
 
@@ -203,6 +204,30 @@ Without names, the bar's icons are a little bigger. For the smaller ones, spaced
   font-size: 1.25rem;
 }
 ```
+
+### Pages in the top bar
+
+With the navigation along the top, the bar shows Home, Discover, Search and Favourites, then as many of
+the other pages as fit, in order. The menu under your picture lists the rest, and with every page in
+the bar, your picture switches profile straight away. Every page is in both, with `data-shown` on the
+ones the bar shows.
+
+On a wide window, every page fits. To keep some in the menu however wide the window, such as Playlists
+and Downloads:
+
+```css
+[data-ui='top-tabs'] [data-ui='nav-item'][data-name='playlists'],
+[data-ui='top-tabs'] [data-ui='nav-item'][data-name='downloads'] {
+  display: none;
+}
+[data-ui='top-menu-page'][data-name='playlists'],
+[data-ui='top-menu-page'][data-name='downloads'] {
+  display: flex;
+}
+```
+
+The pages are named as in the bottom bar. Each bar has its own menu, so this leaves the bottom bar as it
+is.
 
 ### No parallax
 
@@ -508,10 +533,11 @@ States are attributes set only while true, such as `data-watched`. Match them wi
 | `mobile-nav`, `mobile-nav-item`                                              | The bar at the bottom on a phone, and on a touch screen set to it; `data-names` is `shown` or `hidden`. Every page is an item, with `data-name` as in the sidebar, `data-shown` on those the bar shows and `aria-current` on the page you're on                                                                                                                |
 | `touch-rail`, `rail-item`                                                    | The rail down the side on a touch screen, and its items; `data-shape="floating"` when it floats over the page                                                                                                                                                                                                                                                  |
 | `tv-rail`                                                                    | A TV's navigation down the side; `data-shape="floating"` when it floats over the page                                                                                                                                                                                                                                                                          |
-| `top-tabs`, `top-history`                                                    | The navigation along the top, on a TV or a wide window set to it; `data-style` is `pill`, `bar` or `fade`. `top-history` holds its back and forward buttons, where no browser has them                                                                                                                                                                         |
-| `top-tabs-end`, `top-tabs-actions`, `top-tabs-divider`, `top-window-buttons` | Its group at the end (the end pill in the `pill` style); the buttons in it; and, in the desktop app, the line and the window buttons after them                                                                                                                                                                                                                |
+| `top-tabs`, `top-tabs-pages`, `top-history`                                  | The navigation along the top, on a TV or a wide window set to it; `data-style` is `pill`, `bar` or `fade`. `top-tabs-pages` holds its tabs: every page is a `nav-item` in it, with `data-shown` on those the bar shows. `top-history` holds its back and forward buttons, where no browser has them                                                            |
+| `top-tabs-end`, `top-tabs-actions`, `top-tabs-divider`, `top-window-buttons` | Its group at the end (the end pill in the `pill` style); Settings and your picture in it, which opens `top-menu` while the bar leaves a page out; and, in the desktop app, the line and the window buttons after them                                                                                                                                          |
+| `top-menu`, `top-menu-page`, `top-menu-profile`                              | The menu your picture opens from the top bar: grown out of the end pill in the `pill` style, else let down under the bar. Every page is a `top-menu-page` in it, with `data-shown` on those the bar shows. `top-menu-profile` switches profile, or opens your account when there is only one                                                                   |
 | `corner-menu`                                                                | The navigation shrunk to a button in the top corner; `data-open` while it's open                                                                                                                                                                                                                                                                               |
-| `nav-item`                                                                   | An item in `tv-rail`, `top-tabs` and `corner-menu`; `data-name` as in the sidebar, and `aria-current` on the page you're on                                                                                                                                                                                                                                    |
+| `nav-item`                                                                   | An item in `tv-rail`, `top-tabs`, `top-menu` and `corner-menu`; `data-name` as in the sidebar, and `aria-current` on the page you're on                                                                                                                                                                                                                        |
 | `download-ring`                                                              | The ring around your picture while downloads run                                                                                                                                                                                                                                                                                                               |
 | `account-menu`                                                               | The menu under your picture; its items have `data-name`: `settings`, `switch-user`, `configure`, `change-server`, `sign-out`. From the bottom bar it also lists every page as `account-menu-page`, `data-shown` on those the bar shows                                                                                                                         |
 | `connection-note`, `connection-note-downloads`, `connection-note-dismiss`    | The note while the server can't be reached, its **Downloads** button and its close button; `data-state="small"` once it's shrunk to an icon                                                                                                                                                                                                                    |
@@ -536,7 +562,7 @@ States are attributes set only while true, such as `data-watched`. Match them wi
 | `watched-badge`, `unwatched-count`                                                                                                               | The tick on something watched, and the count of episodes left on a show                                                                                                                                                                                                                                          |
 | `focus-ring`, `opened-pulse`                                                                                                                     | The ring on a card the keyboard, a remote or a gamepad is on, and the brief one on the episode a page opened on                                                                                                                                                                                                  |
 | `item-menu`                                                                                                                                      | The menu a card opens on right-click or a long press; its items have `data-name`: `play`, `play-now`, `choose-version`, `details`, `open`, `watched`, `watched-up-to`, `remove-resume`, `favourite`, `download`, `downloads`                                                                                     |
-| `card-preview`                                                                                                                                   | The bigger preview a card on the home page grows into while the pointer or focus rests on it; `data-type` says what it is. Hide it with `display: none`, or turn it off under **Settings → Interface → Cards**                                                                                                   |
+| `card-preview`                                                                                                                                   | The bigger preview a card on the home page grows into while the pointer or focus rests on it; `data-type` says what it is. Hide it with `display: none`, or turn it off under **Settings → Browsing → Posters and grids**                                                                                                   |
 | `card-preview-logo`, `card-preview-title`, `card-preview-episode`, `card-preview-genres`, `card-preview-overview`                                | Its logo or title, the episode, the genres and the description                                                                                                                                                                                                                                                   |
 | `score`                                                                                                                                          | One rating in a line of facts, on title pages, the featured banner and card previews. `data-source` is `imdb`, `tomatoes`, `tomatoesAudience`, `metacritic`, `letterboxd`, `rogerebert`, `trakt`, `tmdb`, `mal`, or `community` for the server's own rating                                                      |
 | `card-preview-meta`                                                                                                                              | Its line of facts; each has `data-name` (`year`, or `aired` for an episode, `score`, `length`, `rating`), with a `meta-separator` between                                                                                                                                                                        |
@@ -681,7 +707,8 @@ States are attributes set only while true, such as `data-watched`. Match them wi
 | `downloads-section`, `downloads-show`                                                                                                                                                                                   | A group of downloads (`data-name` is `running`, `attention`, `sent` or `done`), and a show's episodes in it                                                                                                                                      |
 | `download`, `download-image`, `download-title`, `download-version`, `download-status`                                                                                                                                   | A download and its parts; `data-state` as on `download-button`                                                                                                                                                                                   |
 | `download-action`                                                                                                                                                                                                       | A download's buttons; `data-name` is `pause`, `resume`, `retry`, `pick`, `folder` or `more`                                                                                                                                                      |
-| `settings-tabs`, `settings-tab-group`, `settings-tab`, `settings-panel`, `settings-donate`                                                                                                                              | The settings tabs, their groups (`data-name` is `watching` or `app`), each tab and its page (`data-name` such as `playback`, `subtitles`, `theme` or `about`), and **Donate**                                                                    |
+| `settings-search`, `settings-tabs`, `settings-tab-group`, `settings-tab`, `settings-panel`, `back-button`, `settings-donate`                                                                                            | The settings search box, the tabs, their groups (`data-name` is `watching`, `look` or `app`), each tab and its page (`data-name` such as `playback`, `player`, `subtitles`, `theme` or `about`), the round button back from a page on a narrow screen, where the tabs are a list, and **Donate**|
+| `settings-results`, `settings-no-results`                                                                                                                                                                               | What a settings search found, as a `settings-panel` for each tab with a match, and the line shown when nothing matches                                                                                                                           |
 | `settings-header`, `settings-header-description`, `settings-card`, `settings-card-title`, `settings-card-description`, `settings-card-body`, `settings-card-item`, `theme-preset`, `custom-css-editor`, `language-list` | A tab's page. Each card has a `data-name` from its title, such as `next-episode`, and each line in it is a `settings-card-item`                                                                                                                  |
 | `auth-card`, `user-picker`, `user-picker-user`, `servers`, `server`, `server-status`, `sign-in-links`, `quick-connect-code`                                                                                             | Signing in, choosing a user and choosing a server; the buttons to the other screens, and the Quick Connect code                                                                                                                                  |
 | `no-catalogs-tip`                                                                                                                                                                                                       | The tip on where to find catalogs, when you have none                                                                                                                                                                                            |

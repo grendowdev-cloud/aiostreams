@@ -9,6 +9,7 @@ import {
 } from '../db/index.js';
 import { baseOptions, Preset } from './preset.js';
 import {
+  capabilityTurnedOff,
   constants,
   normaliseReportedLanguage,
   ServiceId,
@@ -398,6 +399,15 @@ export class MeteorPreset extends Preset {
       name: serviceId,
       apiKey: this.getServiceCredential(serviceId, userData),
     }));
+    const usenetTurnedOff = services.some((serviceId) =>
+      capabilityTurnedOff(
+        userData.services?.find((s) => s.id === serviceId),
+        'usenet'
+      )
+    );
+    const yourMediaSources: string[] = (
+      options.yourMedia?.sources ?? ['torrent']
+    ).filter((source: string) => source !== 'usenet' || !usenetTurnedOff);
 
     const configString = this.base64EncodeJSON(
       {
@@ -410,9 +420,10 @@ export class MeteorPreset extends Preset {
         allowAdult: true,
         exclude3D: false,
         enableSeaDex: false,
-        showYourMedia: options.yourMedia?.enabled ?? false,
+        showYourMedia:
+          (options.yourMedia?.enabled ?? false) && yourMediaSources.length > 0,
         hideYourMediaStreams: !options.yourMedia?.showStreams,
-        yourMediaSources: options.yourMedia?.sources ?? ['torrent'],
+        yourMediaSources,
         yourMediaLegacyMode: options.yourMedia?.legacyMode ?? false,
         minSeeders: 0,
         maxResults: 0,

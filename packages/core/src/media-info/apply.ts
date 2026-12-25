@@ -1,4 +1,8 @@
-import type { ParsedFile, ParsedStream } from '../db/schemas.js';
+import type {
+  MediaInfoSource,
+  ParsedFile,
+  ParsedStream,
+} from '../db/schemas.js';
 import {
   type ParsedMediaInfo,
   mergeParsedMediaInfos,
@@ -26,17 +30,19 @@ export function layerMediaInfo(
     audioTags: merged.audioTags ?? parsedFile?.audioTags ?? [],
     hasChapters: merged.hasChapters ?? parsedFile?.hasChapters,
     videoIndex: merged.videoIndex,
+    mediaInfoSource: merged.mediaInfoSource,
   };
 }
 
 export function applyMediaInfo(
   stream: Pick<ParsedStream, 'parsedFile' | 'duration' | 'bitrate'>,
   record: MediaInfoRecord,
+  source?: MediaInfoSource,
   file?: string
 ): void {
   stream.parsedFile = layerMediaInfo(
     stream.parsedFile,
-    parseMediaInfo(toWireMediaInfo(record), file)
+    parseMediaInfo(toWireMediaInfo(record), source, file)
   );
   if (record.duration && !stream.duration) {
     stream.duration = Math.round(record.duration * 1000);

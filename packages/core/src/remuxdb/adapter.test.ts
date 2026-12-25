@@ -213,6 +213,8 @@ describe('toWireMediaInfo', () => {
           channels: 6,
           channel_layout: '5.1',
           codec: 'eac3',
+          bit_rate: 640_000,
+          sample_rate: 48_000,
         }),
         track({
           idx: 1,
@@ -225,22 +227,18 @@ describe('toWireMediaInfo', () => {
     });
     const wire = toWireMediaInfo(v);
     assert.equal(wire.audio?.length, 1);
-    assert.deepEqual(wire.audio?.[0], {
+    assert.partialDeepStrictEqual(wire.audio?.[0], {
       index: 0,
       codec: 'eac3',
-      profile: undefined,
       lang: 'eng',
-      title: undefined,
       ch_layout: '5.1',
       ch: 6,
+      br: 640_000,
+      sample_rate: 48_000,
       default: true,
-      commentary: undefined,
-      dub: undefined,
-      original: undefined,
       hearing_impaired: false,
-      visual_impaired: undefined,
     });
-    assert.deepEqual(wire.subtitle?.[0], {
+    assert.partialDeepStrictEqual(wire.subtitle?.[0], {
       index: 1,
       codec: 'subrip',
       lang: 'fre',
@@ -265,5 +263,12 @@ describe('toWireMediaInfo', () => {
     assert.equal(toWireMediaInfo(parse()).has_chapters, false);
     assert.equal(toWireMediaInfo(parse([{}])).has_chapters, true);
     assert.equal('chapters' in parse([{}]), false);
+  });
+
+  test('drops attachments', () => {
+    const parse = (attachments: unknown[] | null) =>
+      MediaProbeVersionSchema.parse({ sources: [], tracks: [], attachments });
+    assert.equal('attachments' in parse([{ idx: 3 }]), false);
+    assert.equal('attachments' in parse(null), false);
   });
 });
