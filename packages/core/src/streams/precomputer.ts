@@ -5,6 +5,8 @@ import {
   formRegexFromKeywords,
   compileRegex,
   parseRegex,
+  nextTurn,
+  turnSpent,
 } from '../utils/index.js';
 import {
   StreamSelector,
@@ -13,8 +15,6 @@ import {
 import { StreamContext } from './context.js';
 
 const logger = createLogger('precomputer');
-
-const RANKED_REGEX_SLICE_MS = 8;
 
 export interface PrecomputeSubTimings {
   /** Time spent computing preferred regex/keyword matches (per-stream). */
@@ -202,6 +202,7 @@ class StreamPrecomputer {
       if (enabled === false) {
         continue;
       }
+      if (turnSpent()) await nextTurn();
 
       try {
         const selectedStreams = await selector.select(streams, expression);
@@ -276,7 +277,6 @@ class StreamPrecomputer {
       string,
       { matched: string[]; totalScore: number }
     >();
-    let sliceStart = performance.now();
     for (const stream of streamsToProcess) {
       if (!stream.filename) {
         continue;
@@ -297,10 +297,7 @@ class StreamPrecomputer {
         }
         match = { matched, totalScore };
         matches.set(key, match);
-        if (performance.now() - sliceStart >= RANKED_REGEX_SLICE_MS) {
-          await new Promise((resolve) => setImmediate(resolve));
-          sliceStart = performance.now();
-        }
+        if (turnSpent()) await nextTurn();
       }
       if (match.matched.length > 0) {
         stream.rankedRegexesMatched = [...match.matched];
@@ -453,7 +450,8 @@ class StreamPrecomputer {
       : streams;
 
     if (preferredKeywordsPatterns) {
-      streamsToProcess.forEach((stream) => {
+      for (const stream of streamsToProcess) {
+        if (turnSpent()) await nextTurn();
         stream.keywordMatched =
           preferredKeywordsPatterns.test(stream.filename || '') ||
           preferredKeywordsPatterns.test(stream.folderName || '') ||
@@ -461,7 +459,7 @@ class StreamPrecomputer {
             stream.parsedFile?.releaseGroup || ''
           ) ||
           preferredKeywordsPatterns.test(stream.indexer || '');
-      });
+      }
     }
     const determineMatch = (
       stream: ParsedStream,
@@ -471,7 +469,8 @@ class StreamPrecomputer {
       return attribute ? regexPattern.pattern.test(attribute) : false;
     };
     if (preferredRegexPatterns) {
-      streamsToProcess.forEach((stream) => {
+      for (const stream of streamsToProcess) {
+        if (turnSpent()) await nextTurn();
         for (let i = 0; i < preferredRegexPatterns.length; i++) {
           // if negate, then the pattern must not match any of the attributes
           // and if the attribute is undefined, then we can consider that as a non-match so true
@@ -511,7 +510,7 @@ class StreamPrecomputer {
             break;
           }
         }
-      });
+      }
     }
     return Date.now() - start;
   }
@@ -534,6 +533,7 @@ class StreamPrecomputer {
         const item = this.userData.preferredStreamExpressions[i];
         const { expression, enabled } = item;
         if (!enabled) continue;
+        if (turnSpent()) await nextTurn();
 
         // From the streams that haven't been matched to a higher-priority condition yet...
         const availableStreams = streams.filter(
