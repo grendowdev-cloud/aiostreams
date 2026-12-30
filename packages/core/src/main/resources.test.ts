@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import '../index.js';
-import type { ParsedStream, UserData } from '../db/schemas.js';
+import type { Addon, ParsedStream, UserData } from '../db/schemas.js';
+import { CustomFormatter } from '../formatters/custom.js';
+import { applyMediaInfo } from '../media-info/apply.js';
+import { StremthruTorzPreset } from '../presets/stremthruTorz.js';
 import type { StreamContext } from '../streams/context.js';
 import StreamDeduplicator from '../streams/deduplicator.js';
 import StreamFilterer from '../streams/filterer.js';
@@ -41,19 +44,20 @@ function makeStream(
 }
 
 describe('required audio languages', () => {
+  const context = {
+    type: 'movie',
+    getMetadata: async () => undefined,
+    getReleaseDates: async () => undefined,
+    getEpisodeAirDate: async () => undefined,
+    getEpisodeRuntime: async () => undefined,
+    getPermittedPatterns: async () => ({
+      unrestricted: true,
+      permitted: new Set<string>(),
+    }),
+    toExpressionContext: () => ({}),
+  } as StreamContext;
+
   it('matches each selected label exactly and accepts all streams with no selection', async () => {
-    const context = {
-      type: 'movie',
-      getMetadata: async () => undefined,
-      getReleaseDates: async () => undefined,
-      getEpisodeAirDate: async () => undefined,
-      getEpisodeRuntime: async () => undefined,
-      getPermittedPatterns: async () => ({
-        unrestricted: true,
-        permitted: new Set<string>(),
-      }),
-      toExpressionContext: () => ({}),
-    } as StreamContext;
     const languages = [
       'Spanish',
       'Latino',
@@ -78,6 +82,90 @@ describe('required audio languages', () => {
 
     const filterer = new StreamFilterer({} as UserData);
     assert.deepEqual(await filterer.filter(streams, context), streams);
+  });
+
+  function parseTorzStream(description: string): ParsedStream {
+    const TorzParser = StremthruTorzPreset.getParser();
+    const torz = new TorzParser({ instanceId: 'storz' } as Addon);
+    const stream = torz.parse({
+      infoHash: 'b'.repeat(40),
+      fileIdx: 0,
+      behaviorHints: { filename: 'Example.2026.1080p.AMZN.WEB-DL.H.264.mkv' },
+      description,
+    });
+    assert.ok(!('skip' in stream));
+    return stream;
+  }
+
+  for (const marker of ['🎙️', '🌐']) {
+    it(`keeps the Torz Spanish audio region unknown for ${marker} 🇪🇸`, async () => {
+      const stream = parseTorzStream(`${marker} 🇪🇸 🇬🇧\n💬 🇲🇽 🇫🇷`);
+      assert.deepEqual(stream.parsedFile?.languages, [
+        'Spanish (Unknown)',
+        'English',
+      ]);
+      assert.deepEqual(stream.parsedFile?.subtitles, ['Latino', 'French']);
+
+      const castilian = new StreamFilterer({
+        requiredLanguages: ['Spanish'],
+      } as UserData);
+      const unknown = new StreamFilterer({
+        requiredLanguages: ['Spanish (Unknown)'],
+      } as UserData);
+      assert.deepEqual(await castilian.filter([stream], context), []);
+      assert.deepEqual(await unknown.filter([stream], context), [stream]);
+
+      const formatter = new CustomFormatter(
+        'Torz',
+        "{stream.languageCodes::join(' · ')}",
+        {
+          userData: {} as UserData,
+        }
+      );
+      assert.match(
+        (await formatter.format(stream)).description,
+        /SPANISH \(UNKNOWN\)/i
+      );
+    });
+  }
+
+  it('uses explicit Torz regional audio hints and lets detailed tracks replace the flag', () => {
+    const explicit = parseTorzStream('🎙️ 🇲🇽 🇬🇧');
+    assert.deepEqual(explicit.parsedFile?.languages, ['Latino', 'English']);
+
+    for (const [language, title, expected] of [
+      ['spa', 'Latin American', 'Latino'],
+      ['es-ES', 'Castilian', 'Spanish'],
+    ]) {
+      const stream = parseTorzStream('🎙️ 🇪🇸 🇬🇧\n💬 🇲🇽');
+      applyMediaInfo(
+        stream,
+        {
+          chapters: false,
+          tracks: [
+            {
+              type: 'audio',
+              index: 1,
+              language,
+              title,
+              codec: 'eac3',
+              channels: 6,
+            },
+            {
+              type: 'audio',
+              index: 2,
+              language: 'eng',
+              codec: 'eac3',
+              channels: 6,
+            },
+            { type: 'subtitle', index: 3, language: 'es-419' },
+          ],
+        },
+        'stremthru'
+      );
+      assert.deepEqual(stream.parsedFile?.languages, [expected, 'English']);
+      assert.deepEqual(stream.parsedFile?.subtitles, ['Latino']);
+    }
   });
 });
 

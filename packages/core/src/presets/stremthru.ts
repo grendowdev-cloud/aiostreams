@@ -12,7 +12,7 @@ import {
 } from '../parser/index.js';
 import { matchPattern, matchMultiplePatterns } from '../parser/file.js';
 import { PARSE_REGEX } from '../parser/regex.js';
-import { constants, ServiceId } from '../utils/index.js';
+import { constants, ServiceId, UNKNOWN_SPANISH } from '../utils/index.js';
 import { Preset } from './preset.js';
 
 export const stremthruSpecialCases: Partial<
@@ -72,14 +72,16 @@ export class StremThruStreamParser extends StreamParser {
     );
   }
 
-  // 🎙️/💬 are handled in getParsedFileMergeOverrides. 🌐 is ambiguous (probe
-  // vs. filename guess), so fall back to the generic scan for it.
-  protected override getLanguages(
-    stream: Stream,
-    currentParsedStream: ParsedStream
-  ): string[] {
-    if (!stream.description?.includes('🌐')) return [];
-    return super.getLanguages(stream, currentParsedStream);
+  private getAudioLanguages(stream: Stream, marker: '🎙️' | '🌐'): string[] {
+    // StremThru renders regionless Spanish (es) as 🇪🇸 in its audio summary.
+    return (getLanguagesAfterMarker(stream.description, marker) ?? []).map(
+      (language) => (language === 'Spanish' ? UNKNOWN_SPANISH : language)
+    );
+  }
+
+  // 🌐 may be a filename guess, so merge its audio flags with the filename hints.
+  protected override getLanguages(stream: Stream): string[] {
+    return this.getAudioLanguages(stream, '🌐');
   }
 
   // Emoji layout mirrors StremThru's own rendering, see:
@@ -90,8 +92,8 @@ export class StremThruStreamParser extends StreamParser {
   ): Partial<ParsedFile> {
     const overrides: Partial<ParsedFile> = {};
 
-    const audioLangs = getLanguagesAfterMarker(stream.description, '🎙️');
-    if (audioLangs && audioLangs.length > 0) {
+    const audioLangs = this.getAudioLanguages(stream, '🎙️');
+    if (audioLangs.length > 0) {
       overrides.languages = audioLangs;
       overrides.mediaInfoQuality = 'probe';
       overrides.mediaInfoSource = 'stremthru-addon';
